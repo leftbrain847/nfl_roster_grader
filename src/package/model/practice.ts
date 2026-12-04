@@ -1,4 +1,5 @@
-/** This week's injury report: each listed player's practice status and game designation (nflverse injuries). */
+/** This week's injury report: each listed player's practice status and game designation (the contract's spellings:
+ * DNP / Limited / Full, Out / Doubtful / Questionable; a source maps its own, others show as written). */
 import { INJURY, type InjuryConfig } from './config.ts';
 import type { InjuryRow, PlayerStatus, PracticeReport, PracticeRow, RosterPlayer } from './types.ts';
 
@@ -16,15 +17,15 @@ export function practiceReport(injuries: InjuryRow[], week: number, cfg: InjuryC
       id: i.p,
       name: i.name,
       pos: i.pos,
-      practice: i.practice ? cfg.practice[i.practice] ?? i.practice : null,
-      game: i.report ? cfg.gameStatus[i.report] ?? i.report : null,
+      practice: i.practice || null,
+      game: i.report || null,
       injury: i.injury,
     });
   }
   for (const rows of Object.values(teams)) {
     rows.sort((a, b) => order(cfg.gameOrder, a.game) - order(cfg.gameOrder, b.game) || order(cfg.practiceOrder, a.practice) - order(cfg.practiceOrder, b.practice) || a.name.localeCompare(b.name));
   }
-  return { week, published: Object.keys(teams).length > 0, latestWeek, note: cfg.practiceNote, teams: Object.fromEntries(Object.entries(teams).sort((a, b) => a[0].localeCompare(b[0]))) };
+  return { week, published: Object.keys(teams).length > 0, latestWeek, teams: Object.fromEntries(Object.entries(teams).sort((a, b) => a[0].localeCompare(b[0]))) };
 }
 
 /**
@@ -51,8 +52,8 @@ export function playerStatuses(injuries: InjuryRow[], roster: RosterPlayer[], cf
       reportWeek: teamWeek.get(team) ?? 0,
       report: i ? {
         wk: i.wk,
-        practice: i.practice ? cfg.practice[i.practice] ?? i.practice : null,
-        game: i.report ? cfg.gameStatus[i.report] ?? i.report : null,
+        practice: i.practice || null,
+        game: i.report || null,
         injury: i.injury,
       } : null,
       reserve: reserve.get(id) ?? null,

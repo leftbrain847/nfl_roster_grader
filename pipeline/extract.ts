@@ -3,7 +3,8 @@
  * what it covers (game ids or latest week), which decides fresh / lagging / kept.
  */
 import { gunzipSync } from 'node:zlib';
-import { BIG_PLAYS, DEPTH, GAME_LOG, LINE_TARGETS, MOVES, PERSONNEL, PLAY_FILTER, RED_ZONE, type DepthConfig } from '../src/package/model/config.ts';
+import { BIG_PLAYS, DEPTH, GAME_LOG, LINE_TARGETS, PERSONNEL, PLAY_FILTER, RED_ZONE, type DepthConfig, type LogKind } from '../src/package/model/config.ts';
+import { NFLVERSE_DEPTH_GROUPS, NFLVERSE_GAME_LOG, PFR_TEAM_CODES } from '../src/sources/nflverse/conventions.ts';
 import type {
   Contract, ContractSeason, DepthRow, DepthSnapshot, DraftPick, Game, InjuryRow, Participation, PlayEpa, NgsPassing, NgsReceiving, NgsRushing, PfrDefRow, PfrPassRow, PfrRecRow, PfrRushRow, PlayerGame,
   PlayerWeek, RosterHistory, RosterPlayer, SnapRow, TeamGame, TradeRow,
@@ -255,7 +256,7 @@ export function extractRosterHistory(t: Table, season: number): Extracted<Roster
   return { data, maxWeek };
 }
 
-const team = (code: string): string => MOVES.teamCodes[code] ?? code;
+const team = (code: string): string => PFR_TEAM_CODES[code] ?? code;
 
 /** Trades file -> this season's trade assets (players and picks). */
 export function extractTrades(t: Table, season: number): Extracted<TradeRow[]> {
@@ -430,10 +431,19 @@ export function extractParticipation(t: Table, season: number): Extracted<Partic
   return { data, games: Object.keys(data) };
 }
 
-/** Weekly player stats -> one game-log line per skill player and defender (columns set in GAME_LOG). */
+/** The nflverse columns summed into one GAME_LOG column (by its title); a column with none is a bug. */
+export function logColumnSources(kind: LogKind, title: string): string[] {
+  const from = NFLVERSE_GAME_LOG.columns[kind][title];
+  if (!from?.length) throw new Error(`no nflverse columns for the ${kind} game log column "${title}" (src/sources/nflverse/conventions.ts)`);
+  return from;
+}
+
+/** Weekly player stats -> one game-log line per skill player and defender (columns set in GAME_LOG, spelled for
+ * nflverse in NFLVERSE_GAME_LOG). */
 export function extractPlayerWeeks(t: Table, season: number): Extracted<PlayerWeek[]> {
   const r = reader(t);
-  const stats = [...new Set(Object.values(GAME_LOG.columns).flat().flatMap((c) => c.from))];
+  const sources = Object.fromEntries((Object.keys(GAME_LOG.columns) as LogKind[]).map((k) => [k, GAME_LOG.columns[k].map((c) => logColumnSources(k, c.title))])) as Record<LogKind, string[][]>;
+  const stats = [...new Set(Object.values(sources).flat(2))];
   r.require('player_id', 'player_display_name', 'position', 'position_group', 'season', 'week', 'season_type', 'game_id', 'team', 'opponent_team', ...stats);
   const games = new Set<string>();
   const data: PlayerWeek[] = [];
@@ -441,7 +451,7 @@ export function extractPlayerWeeks(t: Table, season: number): Extracted<PlayerWe
     if (r.num(row, 'season') !== season || !isReg(r.str(row, 'season_type'))) continue;
     const g = r.str(row, 'game_id');
     if (g) games.add(g);
-    const kind = GAME_LOG.groupKind[r.str(row, 'position_group')];
+    const kind = NFLVERSE_GAME_LOG.groupKind[r.str(row, 'position_group')];
     const p = r.str(row, 'player_id');
     if (!kind || !p || !g) continue;
     data.push({
@@ -453,9 +463,9 @@ export function extractPlayerWeeks(t: Table, season: number): Extracted<PlayerWe
       opp: r.str(row, 'opponent_team'),
       g,
       wk: r.num(row, 'week'),
-      v: GAME_LOG.columns[kind].map((c) => {
+      v: GAME_LOG.columns[kind].map((c, i) => {
         const k = 10 ** c.decimals;
-        return Math.round(c.from.reduce((s, col) => s + r.num(row, col), 0) * k) / k;
+        return Math.round((sources[kind][i] as string[]).reduce((s, col) => s + r.num(row, col), 0) * k) / k;
       }),
     });
   }
@@ -546,9 +556,9 @@ const daysApart = (a: string, b: string): number => (Date.parse(`${dayOf(b)}T00:
 /**
  * Depth charts (one file per season of dated snapshots, from 2025 on) -> per team, the newest snapshot and the one
  * to compare it with: the newest taken at least `minDaysBefore` days earlier. A snapshot much smaller than the
- * team's usual (a partial pull) is skipped for both. Only the groups in DEPTH.groups are kept.
+ * team's usual (a partial pull) is skipped for both. Only the groups in NFLVERSE_DEPTH_GROUPS are kept.
  */
-export function extractDepthCharts(t: Table, cfg: DepthConfig = DEPTH): Extracted<DepthSnapshot[]> {
+export function extractDepthCharts(t: Table, cfg: DepthConfig = DEPTH, groups: Record<string, string> = NFLVERSE_DEPTH_GROUPS): Extracted<DepthSnapshot[]> {
   const r = reader(t);
   r.require('dt', 'team', 'player_name', 'gsis_id', 'pos_grp', 'pos_abb', 'pos_slot', 'pos_rank');
   const by = new Map<string, Map<string, DepthRow[]>>();
@@ -557,7 +567,7 @@ export function extractDepthCharts(t: Table, cfg: DepthConfig = DEPTH): Extracte
     const team = r.str(row, 'team');
     const dt = r.str(row, 'dt');
     const id = r.str(row, 'gsis_id');
-    if (!cfg.groups[grp] || !team || !dt) continue;
+    if (!groups[grp] || !team || !dt) continue;
     const snaps = by.get(team) ?? new Map<string, DepthRow[]>();
     by.set(team, snaps);
     const rows = snaps.get(dt) ?? [];

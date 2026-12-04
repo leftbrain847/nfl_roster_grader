@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { PICK_VALUE } from '../src/package/model/config.ts';
 import { PICK_SURPLUS_PCT_OF_CAP } from '../src/sources/nflverse/pickChart.ts';
-import { BALDWIN_DRAFT_VALUE as T } from '../src/sources/nflverse/index.ts';
+import { BALDWIN_DRAFT_VALUE, NFL_LEAGUE } from '../src/sources/nflverse/index.ts';
 import { NO_DRAFT_VALUE, nextDraft, pickPrice, playerSurplus, priceAsset, tradeValues } from '../src/package/model/tradeValue.ts';
 import type { Contract, Move, PlayerValue } from '../src/package/model/types.ts';
 
-const dollars = (pick: number): number => Math.round((PICK_SURPLUS_PCT_OF_CAP[pick - 1] as number) / 100 * PICK_VALUE.capMillions * PICK_VALUE.rookieYears * 10) / 10;
+const T = { table: BALDWIN_DRAFT_VALUE, draft: NFL_LEAGUE.calendar.draft };
+
+const dollars = (pick: number): number => Math.round((PICK_SURPLUS_PCT_OF_CAP[pick - 1] as number) / 100 * BALDWIN_DRAFT_VALUE.capMillions * BALDWIN_DRAFT_VALUE.seasons * 10) / 10;
 
 describe('pick values (Baldwin chart)', () => {
   it('is the published chart: 256 picks, peak at 12', () => {
@@ -14,10 +16,10 @@ describe('pick values (Baldwin chart)', () => {
   });
 
   it('next draft: this year until its draft is over, then next year', () => {
-    expect(nextDraft('2026-03-01')).toBe(2026);
-    expect(nextDraft('2026-04-24')).toBe(2026);   // during the draft (starts Apr 23)
-    expect(nextDraft('2026-04-26')).toBe(2027);
-    expect(nextDraft('2026-11-01')).toBe(2027);
+    expect(nextDraft('2026-03-01', T.draft)).toBe(2026);
+    expect(nextDraft('2026-04-24', T.draft)).toBe(2026);   // during the draft (starts Apr 23)
+    expect(nextDraft('2026-04-26', T.draft)).toBe(2027);
+    expect(nextDraft('2026-11-01', T.draft)).toBe(2027);
     // a 2026 pick traded during the 2025 draft is one draft away
     expect(pickPrice({ season: 2026, round: 2, number: null }, '2025-04-25', T).draftsAway).toBe(1);
   });

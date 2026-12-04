@@ -37,7 +37,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 const out = (): ModelOutput => JSON.parse(readFileSync(join(root, OUTPUT_FILE), 'utf8')) as ModelOutput;
 
-describe('refresh pipeline (fixtures, no network)', () => {
+// Each test runs the whole refresh (several times for the fallback cases); with the other files in parallel one can pass 5 s.
+describe('refresh pipeline (fixtures, no network)', { timeout: 30_000 }, () => {
   it('builds the data file: 32 graded teams, verdicts, ranked players, every source fresh', async () => {
     const res = await refresh({ root, today: TODAY, fetcher: fixtureFetcher() });
     const o = out();

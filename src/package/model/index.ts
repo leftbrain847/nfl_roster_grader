@@ -142,6 +142,7 @@ export function buildModel(inp: ModelInputs, opts: BuildOptions): ModelOutput {
     sample: opts.sample ?? false,
     season: inp.season,
     payWeeks: league.calendar.payWeeks,
+    draftValueLabel: inp.draftValue?.label ?? null,
     throughWeek,
     dataAsOf: opts.dataAsOf,
     teams: results,
@@ -152,7 +153,7 @@ export function buildModel(inp: ModelInputs, opts: BuildOptions): ModelOutput {
     sources: opts.sources,
     rankingModes: modes,
     ratingsCredit: modes.length > 1 ? `${ratingsCfg.label} (${ratingsCfg.license})` : null,
-    depthCharts: depthCharts(inp.depthCharts ?? [], players, inp.injuries ?? [], inp.roster, currentWeek(inp.games)),
+    depthCharts: depthCharts(inp.depthCharts ?? [], players, inp.injuries ?? [], inp.roster, currentWeek(inp.games), inp.depthGroups),
     thisWeek,
     schedules: teamSchedules(inp.games, inp.teamGames, inp.playerWeeks, teams),
   };

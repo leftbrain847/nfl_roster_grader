@@ -27,5 +27,9 @@ export const NFL_LEAGUE: LeagueStructure = {
   ],
   teams: { ARI: { name: 'Cardinals' }, ATL: { name: 'Falcons' }, BAL: { name: 'Ravens' }, BUF: { name: 'Bills' }, CAR: { name: 'Panthers' }, CHI: { name: 'Bears' }, CIN: { name: 'Bengals' }, CLE: { name: 'Browns' }, DAL: { name: 'Cowboys' }, DEN: { name: 'Broncos' }, DET: { name: 'Lions' }, GB: { name: 'Packers' }, HOU: { name: 'Texans' }, IND: { name: 'Colts' }, JAX: { name: 'Jaguars' }, KC: { name: 'Chiefs' }, LA: { name: 'Rams' }, LAC: { name: 'Chargers' }, LV: { name: 'Raiders' }, MIA: { name: 'Dolphins' }, MIN: { name: 'Vikings' }, NE: { name: 'Patriots' }, NO: { name: 'Saints' }, NYG: { name: 'Giants' }, NYJ: { name: 'Jets' }, PHI: { name: 'Eagles' }, PIT: { name: 'Steelers' }, SEA: { name: 'Seahawks' }, SF: { name: '49ers' }, TB: { name: 'Buccaneers' }, TEN: { name: 'Titans' }, WAS: { name: 'Commanders' } },
   playoffSpotsPerConference: 7,
-  calendar: { payWeeks: 18 },
+  calendar: {
+    payWeeks: 18,
+    // the draft file has no dates: each season's draft's first day (a season not listed uses late April)
+    draft: { firstDay: { 2025: '2025-04-24', 2026: '2026-04-23' }, fallbackMonthDay: '04-30', days: 3, picksPerRound: 32 },
+  },
 };

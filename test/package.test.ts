@@ -3,7 +3,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_VERSION, validateInputs } from '../src/package/index.ts';
 import { FIELDS, REQUIRED_TABLES } from '../src/package/contract.ts';
-import { NFL_LEAGUE, NFLVERSE_LABELS } from '../src/sources/nflverse/index.ts';
+import { BALDWIN_DRAFT_VALUE, NFL_LEAGUE, NFLVERSE_DEPTH_GROUPS, NFLVERSE_GAME_LOG, NFLVERSE_LABELS } from '../src/sources/nflverse/index.ts';
+import { GAME_LOG, type LogKind } from '../src/package/model/config.ts';
 
 const PKG = resolve(__dirname, '../src/package');
 
@@ -104,16 +105,60 @@ describe('the input contract', () => {
   it('checks types and the league structure', () => {
     const inp = validInput();
     ((inp.games as Record<string, unknown>[])[0] as Record<string, unknown>).week = '1';
-    inp.league = { conferences: [], teams: {}, playoffSpotsPerConference: 0, calendar: {} };
+    ((inp.teamGames as Record<string, unknown>[])[0] as Record<string, unknown>).passEpa = Number.NaN;
+    inp.league = { conferences: [], teams: {}, playoffSpotsPerConference: 0, calendar: { payWeeks: 17.5 } };
     inp.ngs = [];
     const problems = validateInputs(inp);
     expect(problems).toEqual(expect.arrayContaining([
       'games[0].week: expected number, got string',
+      'teamGames[0].passEpa: expected number, got a non-finite number',
       'league.conferences: expected a non-empty array',
-      'league.playoffSpotsPerConference: expected a number >= 1',
-      'league.calendar.payWeeks: expected a number >= 1',
+      'league.playoffSpotsPerConference: expected a whole number >= 1',
+      'league.calendar.payWeeks: expected a whole number >= 1',
+      "league.calendar: missing field 'draft' (firstDay, fallbackMonthDay, days, picksPerRound)",
       "unrecognised table 'ngs' (not in the contract; misnamed?)",
     ]));
+  });
+
+  it('a team in two divisions, an empty division, and more playoff spots than teams are refused', () => {
+    const inp = validInput();
+    inp.league = {
+      ...NFL_LEAGUE,
+      conferences: [{ id: 'A', divisions: [{ name: 'A1', teams: ['X', 'Y'] }, { name: 'A2', teams: ['Y'] }, { name: 'A3', teams: [] }] }],
+      playoffSpotsPerConference: 7,
+    };
+    expect(validateInputs(inp)).toEqual(expect.arrayContaining([
+      "league.conferences[0].divisions[1]: team 'Y' is already in league.conferences[0].divisions[0]",
+      "league.conferences[0].divisions[2]: 'teams' must be a non-empty array of team ids",
+      'league.playoffSpotsPerConference: more than the 3 teams in a conference',
+    ]));
+  });
+
+  it('checks inside nested arrays and keyed inputs', () => {
+    const inp = validInput();
+    const first = (t: string): Record<string, unknown> => (inp[t] as Record<string, unknown>[])[0] as Record<string, unknown>;
+    first('playerWeeks').v = [1, 'x'];
+    first('rosterHistory').h = [[1, 'AAA', 'ACT'], [2, 'AAA']];
+    first('contracts').seasons = [{ year: 2026, base: null, cap: 4, cash: 1 }, { year: '2027' }];
+    first('depthCharts').rows = [{ grp: 'O', pos: 'QB', slot: 1, rank: 1, id: 'a' }];
+    inp.plays = { g1: [[1, 0.5]], g2: [[1, 'x']] };
+    inp.participation = { g1: [[1, 'AAA']] };
+    inp.personnelCounts = { AAA: { 1: { 11: 'many' } } };
+    inp.ratings = { a: 'great' };
+    inp.depthGroups = { O: 'offence' };
+    inp.personnelFit = { heavyScale: 1 };
+    expect([...validateInputs(inp)].sort()).toEqual([
+      'playerWeeks[0].v[1]: expected a finite number',
+      'contracts[0].seasons[1]: expected { year, base, cap, cash } (numbers; base, cap, cash may be null)',
+      'rosterHistory[0].h[1]: expected [week, team, status]',
+      'depthCharts[0].rows[0]: expected a DepthRow { grp, pos, slot, rank, id, name }',
+      'plays.g2: expected game -> [play_id, EPA][]',
+      'participation.g1: expected game -> [play_id, offense, grouping][]',
+      'personnelCounts.AAA: expected team -> week -> grouping -> plays',
+      'ratings.a: expected player id -> 0-100',
+      "depthGroups.O: expected group -> 'offense' | 'defense'",
+      'personnelFit: expected { heavyScale, twoTeScale } (numbers)',
+    ].sort());
   });
 
   it('every required table is in FIELDS', () => {
@@ -134,6 +179,15 @@ describe('the nflverse adapter', () => {
 
   it('labels every SourceLabels field, credits included', () => {
     for (const [k, v] of Object.entries(NFLVERSE_LABELS)) expect(v, k).toBeTruthy();
+    for (const [k, v] of Object.entries(NFLVERSE_LABELS.personnel)) expect(v, k).toBeTruthy();
     expect(NFLVERSE_LABELS.credits).toHaveLength(2);
+  });
+
+  it('spells every game log column, and its draft calendar and pick table are well formed', () => {
+    for (const [kind, cols] of Object.entries(GAME_LOG.columns) as [LogKind, { title: string }[]][]) {
+      for (const c of cols) expect(NFLVERSE_GAME_LOG.columns[kind][c.title], `${kind} ${c.title}`).toBeTruthy();
+    }
+    const inp = { ...validInput(), draftValue: BALDWIN_DRAFT_VALUE, depthGroups: NFLVERSE_DEPTH_GROUPS };
+    expect(validateInputs(inp)).toEqual([]);
   });
 });

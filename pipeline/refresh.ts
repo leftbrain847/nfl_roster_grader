@@ -17,11 +17,11 @@ import { dirname, join } from 'node:path';
 import { DEPTH_VERSION, GAME_LOG_VERSION, PBP_VERSION, PERSONNEL_SOURCE, RATINGS_SOURCE, SNAPS_VERSION, type PersonnelSourceConfig, type RatingsSourceConfig } from '../src/package/model/config.ts';
 import { buildModel } from '../src/package/model/index.ts';
 import { validateInputs } from '../src/package/contract.ts';
-import { BALDWIN_DRAFT_VALUE, NFL_LEAGUE } from '../src/sources/nflverse/index.ts';
+import { BALDWIN_DRAFT_VALUE, FTN_CREDIT, NFL_LEAGUE, NFL_PERSONNEL_FIT, NFLVERSE_DEPTH_GROUPS, toContractInjuries } from '../src/sources/nflverse/index.ts';
 import { matchLinemen } from '../src/package/model/line.ts';
 import { parseRatings } from '../src/package/model/ratings.ts';
 import { assertPersonnelAllowed } from '../src/package/model/personnel.ts';
-import type { Game, ModelInputs, ModelOutput, PersonnelCounts, SourceStatus } from '../src/package/model/types.ts';
+import type { Game, InjuryRow, ModelInputs, ModelOutput, PersonnelCounts, SourceStatus } from '../src/package/model/types.ts';
 import { extract, type Extracted, type PbpData } from './extract.ts';
 import { rawFileName, seasonFor, SOURCES, sourceUrl, type SourceDef, type SourceId } from './sources.ts';
 
@@ -231,6 +231,9 @@ export async function refresh(opts: RefreshOptions): Promise<RefreshResult> {
     season,
     league: NFL_LEAGUE,
     draftValue: BALDWIN_DRAFT_VALUE,
+    depthGroups: NFLVERSE_DEPTH_GROUPS,
+    personnelFit: { heavyScale: NFL_PERSONNEL_FIT.heavyScale, twoTeScale: NFL_PERSONNEL_FIT.twoTeScale },
+    participationCredit: FTN_CREDIT,
     games: schedule,
     teamGames: pbp.teamGames,
     playerGames: pbp.playerGames,
@@ -249,7 +252,8 @@ export async function refresh(opts: RefreshOptions): Promise<RefreshResult> {
     trades: get('trades', []),
     draft: get('draft', []),
     depthCharts: get('depth_charts', []),
-    injuries: get('injuries', []),
+    // the contract spells practice participation DNP / Limited / Full
+    injuries: toContractInjuries(get<InjuryRow[]>('injuries', [])),
     plays: pbp.plays,
     prevPlays: used.get('pbp_prev')?.data as ModelInputs['prevPlays'],
     participation: used.get('participation')?.data as ModelInputs['participation'],
