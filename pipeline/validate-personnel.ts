@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { parseCsv } from './csv.ts';
 import { decode, extractParticipation, extractPbpPlays, extractSchedules, extractSnaps } from './extract.ts';
 import { PERSONNEL, type PersonnelConfig } from '../src/package/model/config.ts';
+import { NFL_PERSONNEL_FIT } from '../src/sources/nflverse/conventions.ts';
 import { exactPersonnel, personnelEstimate } from '../src/package/model/personnel.ts';
 import type { Participation, PlayEpa } from '../src/package/model/types.ts';
 
@@ -85,8 +86,10 @@ function fitScales(teams: string[]): PersonnelConfig {
 
 const teams = Object.keys(exactSeason.teams).sort();
 const fitted = fitScales(teams);
+// The scales the nflverse adapter ships (the package's own defaults are 1).
+const shipped = { ...PERSONNEL, heavyScale: NFL_PERSONNEL_FIT.heavyScale, twoTeScale: NFL_PERSONNEL_FIT.twoTeScale };
 console.log(`season ${season}: ${teams.length} teams, ${[...perGame.keys()].length} team-games`);
-console.log(`scales in config: heavy ${PERSONNEL.heavyScale}, 12 ${PERSONNEL.twoTeScale}; refit on all teams: heavy ${fitted.heavyScale.toFixed(3)}, 12 ${fitted.twoTeScale.toFixed(3)}`);
+console.log(`shipped scales: heavy ${shipped.heavyScale}, 12 ${shipped.twoTeScale}; refit on all teams: heavy ${fitted.heavyScale.toFixed(3)}, 12 ${fitted.twoTeScale.toFixed(3)}`);
 
 const pairsFor = (cfg: PersonnelConfig, level: 'season' | 'game', only?: string[]): { est: Rates; act: Rates }[] => {
   const est = estimates(cfg);
@@ -104,8 +107,8 @@ const pairsFor = (cfg: PersonnelConfig, level: 'season' | 'game', only?: string[
   return out;
 };
 
-report('config scales, by team (season)', pairsFor(PERSONNEL, 'season'));
-report('config scales, by team-game', pairsFor(PERSONNEL, 'game'));
+report('shipped scales, by team (season)', pairsFor(shipped, 'season'));
+report('shipped scales, by team-game', pairsFor(shipped, 'game'));
 const unscaled = { ...PERSONNEL, heavyScale: 1, twoTeScale: 1 };
 report('no scaling (min-spread), by team', pairsFor(unscaled, 'season'));
 // leave one team out: fit on 31, predict the 32nd

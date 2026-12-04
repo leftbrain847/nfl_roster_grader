@@ -59,6 +59,9 @@ export const PFR_TEAM_CODES: Record<string, string> = { GNB: 'GB', KAN: 'KC', LA
 
 /** The personnel estimate's scales fitted on 2025 (all 32 teams, against FTN participation via nflverse; refit with
  * pipeline/validate-personnel.ts). ModelInputs.personnelFit. */
+/** Seasons in a rookie deal: Baldwin's chart surplus is per season over it (BALDWIN_DRAFT_VALUE.seasons, the draft-value label). */
+export const ROOKIE_DEAL_SEASONS = 4;
+
 export const NFL_PERSONNEL_FIT = { heavyScale: 0.83, twoTeScale: 0.62, fittedOn: 2025 } as const;
 
 /** FTN participation's credit and license, stored with the exact personnel tables (ModelInputs.participationCredit). */

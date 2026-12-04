@@ -183,7 +183,7 @@ export interface InjuryRow {
   pos: string;
   /** Game designation: Out, Doubtful, Questionable, or '' (none). */
   report: string;
-  /** The week's practice participation as nflverse has it (one value a week), or ''. */
+  /** The week's practice participation: DNP, Limited or Full (one value a week), or ''. */
   practice: string;
   injury: string;
 }

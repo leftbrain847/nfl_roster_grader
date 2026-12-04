@@ -112,6 +112,12 @@ try {
       for (let i = 0; i < tabs; i++) {
         await page.locator('#app [data-view]').nth(i).click();
         text += await page.evaluate(() => document.getElementById('app').innerText);
+        // and each sub-view chip on that tab (e.g. Games / Players)
+        // (a chip can redraw the tab with a different set, so count again each time)
+        for (let j = 0; j < await page.locator('#app [data-sub]').count(); j++) {
+          await page.locator('#app [data-sub]').nth(j).click();
+          text += await page.evaluate(() => document.getElementById('app').innerText);
+        }
       }
       const leaked = LEAKS.filter((w) => text.includes(w));
       if (which === 'fictional') check(tabs > 0 && leaked.length === 0, `its ${tabs} tabs never name the NFL or its sources${leaked.length ? ` (found: ${leaked.join(', ')})` : ''}`);

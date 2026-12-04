@@ -3,7 +3,7 @@
  * from, as the public page has always said it.
  */
 import type { SourceLabels } from '../../package/contract.ts';
-import { FTN_CREDIT, NFL_PERSONNEL_FIT as FIT, PERSONNEL_EXACT_LINK } from './conventions.ts';
+import { FTN_CREDIT, NFL_PERSONNEL_FIT as FIT, PERSONNEL_EXACT_LINK, ROOKIE_DEAL_SEASONS } from './conventions.ts';
 
 export const NFLVERSE_LABELS: SourceLabels = {
   league: 'NFL',
@@ -21,7 +21,7 @@ export const NFLVERSE_LABELS: SourceLabels = {
   // publishes it, but the page only ever has the latest one.
   practiceNote: 'Practice = the latest practice status on this week\'s report as nflverse has it (one per player per week, not one per day).',
   seriesSuccess: "nflfastR's series_success",
-  draftValue: 'its surplus on Ben Baldwin’s draft value chart (Open Source Football, CC BY-NC 4.0; see Credits) × today’s cap × 4 rookie seasons',
+  draftValue: `its surplus on Ben Baldwin’s draft value chart (Open Source Football, CC BY-NC 4.0; see Credits) × today’s cap × ${ROOKIE_DEAL_SEASONS} rookie seasons`,
   personnel: {
     accuracy: `Typical error against FTN's exact ${FIT.fittedOn} numbers: a few points over a season, more for one game (see Method).`,
     method: `factors fitted on ${FIT.fittedOn}: heavy (2+ TE or 2+ RB) = ${FIT.heavyScale} × ((TE − 1) + (RB − 1)), 12 = ${FIT.twoTeScale} × (TE − 1), 11 = 1 − heavy − (WR − 3), each part clamped to 0-1. Against FTN's exact ${FIT.fittedOn} participation (fitted leaving each team out): over a season, mean error about 4 points for 11, 5-6 for 12 and 4 for heavy, rank correlation 0.85 / 0.71 / 0.90; for one game about 6 / 8 / 5 points. Exact current numbers: ${PERSONNEL_EXACT_LINK.url}. When FTN participation for a season is on nflverse, the exact shares and EPA per play by grouping are shown for it (${FTN_CREDIT}; tables derived from it are shared under the same license).`,
