@@ -16,7 +16,8 @@
     "smoke": "node scripts/smoke.mjs",
     "refresh": "node --max-old-space-size=4096 pipeline/cli.ts",
     "build:web": "vite build -c demo/vite.config.ts && node pipeline/build-web.ts",
-    "sample": "node pipeline/make-sample.ts"
+    "sample": "node pipeline/make-sample.ts",
+    "check:mount": "node test/browser/check-mount.mjs"
   },
   "dependencies": {
     "@app-builder/client-sdk": "file:platform/client-sdk",

@@ -73,7 +73,7 @@ export interface SnapRow {
 /** Per-play EPA by game: [play_id, EPA] for every pass and rush play (kneels, spikes, two-point tries left out). */
 export type PlayEpa = Record<string, [number, number][]>;
 
-/** FTN participation by game: [play_id, offense team, grouping ("11" = 1 RB, 1 TE)] for plays with a QB on the field. */
+/** Per-play participation by game: [play_id, offense team, grouping ("11" = 1 RB, 1 TE)] for plays with a QB on the field. */
 export type Participation = Record<string, [number, string, string][]>;
 
 /** Exact personnel from another source (PERSONNEL_SOURCE): team -> week -> grouping -> plays. */
@@ -220,7 +220,20 @@ export interface LeagueStructure {
   calendar: {
     /** Regular-season weeks: base salary is paid in this many weekly checks (salary left to pay on a trade). */
     payWeeks: number;
+    draft: DraftCalendar;
   };
+}
+
+/** When the league drafts, for dating drafted players and telling a current pick from a future one. */
+export interface DraftCalendar {
+  /** Season -> the draft's first day (YYYY-MM-DD). */
+  firstDay: Record<string, string>;
+  /** Month-day (MM-DD) used for a season missing from firstDay. */
+  fallbackMonthDay: string;
+  /** The draft runs this many days from its first day: a pick for it traded during the draft is still current. */
+  days: number;
+  /** Picks per round (to place a pick whose slot isn't known yet). */
+  picksPerRound: number;
 }
 
 /**
@@ -231,6 +244,10 @@ export interface DraftValueTable {
   /** Shown in the pricing note ("<label> surplus 3.1% of the cap per season ..."). */
   label: string;
   pctOfCap: readonly number[];
+  /** The surplus is per season over this many seasons (the rookie deal). */
+  seasons: number;
+  /** The salary cap the percentages turn into dollars at, millions. */
+  capMillions: number;
 }
 
 export interface ModelInputs {
@@ -239,6 +256,12 @@ export interface ModelInputs {
   league: LeagueStructure;
   /** Draft pick values (optional: picks unpriced without it). */
   draftValue?: DraftValueTable;
+  /** Depth chart groups shown (DepthRow.grp) and their side; groups not listed are shown on offense. */
+  depthGroups?: Record<string, 'offense' | 'defense'>;
+  /** The personnel estimate's scales fitted to this league (PERSONNEL in config.ts; unfitted = 1). */
+  personnelFit?: { heavyScale: number; twoTeScale: number };
+  /** Credit stored with exact personnel tables built from `participation` (its license, if any). */
+  participationCredit?: string;
   games: Game[];
   teamGames: TeamGame[];
   playerGames: PlayerGame[];
@@ -259,7 +282,7 @@ export interface ModelInputs {
   draft?: DraftPick[];
   depthCharts?: DepthSnapshot[];
   injuries?: InjuryRow[];
-  /** Personnel: this season's and last season's per-play EPA and FTN participation (each absent until published). */
+  /** Personnel: this season's and last season's per-play EPA and participation (each optional). */
   plays?: PlayEpa;
   prevPlays?: PlayEpa;
   participation?: Participation;
@@ -678,7 +701,7 @@ export interface ExactTeam {
   groupings: ExactGrouping[];
 }
 
-/** Exact personnel for one season (FTN participation via nflverse, or the PERSONNEL_SOURCE slot). */
+/** Exact personnel for one season (the source's per-play participation, or the PERSONNEL_SOURCE slot). */
 export interface PersonnelExact {
   season: number;
   credit: string;
@@ -689,7 +712,7 @@ export interface PersonnelExact {
 export interface Personnel {
   method: string;
   estimate: Record<string, PersonnelTeam>;
-  /** FTN participation for this season (published after it ends) and for last season, when on file. */
+  /** From participation for this season and for last season, when the source has it. */
   exactCurrent: PersonnelExact | null;
   exactPrev: PersonnelExact | null;
   /** The optional exact current-season source (PERSONNEL_SOURCE), when enabled. */
@@ -712,7 +735,8 @@ export interface PracticeReport {
   published: boolean;
   /** Latest week in the injury file. */
   latestWeek: number;
-  note: string;
+  /** Older data files carry the source's practice note here; the views now take it from SourceLabels.practiceNote. */
+  note?: string;
   teams: Record<string, PracticeRow[]>;
 }
 
@@ -818,6 +842,8 @@ export interface ModelOutput {
   season: number;
   /** Base salary weekly checks in the league's season (LeagueStructure.calendar). Absent in data from before it. */
   payWeeks?: number;
+  /** The draft value table's label, or null when the source has none (picks unpriced). Absent in older data files. */
+  draftValueLabel?: string | null;
   throughWeek: number;
   /** Newest Last-Modified among the sources used, YYYY-MM-DD. */
   dataAsOf: string;

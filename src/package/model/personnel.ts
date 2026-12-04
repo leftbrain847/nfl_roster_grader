@@ -1,6 +1,7 @@
 /**
  * Offensive personnel. Estimated every week from snap counts (method in PERSONNEL, config.ts); exact for a season once
- * FTN's participation data for it is on nflverse (credited, CC BY-SA 4.0), or from the optional PERSONNEL_SOURCE slot.
+ * the source has per-play participation for it (ModelInputs.participation, credited by participationCredit), or from the
+ * optional PERSONNEL_SOURCE slot.
  */
 import { PERSONNEL, PERSONNEL_SOURCE, type PersonnelConfig, type PersonnelSourceConfig } from './config.ts';
 import { round } from './stats.ts';
@@ -150,16 +151,18 @@ export function assertPersonnelAllowed(src: PersonnelSourceConfig = PERSONNEL_SO
 }
 
 export function buildPersonnel(
-  inp: { season: number; games: Game[]; snaps: SnapRow[]; plays?: PlayEpa; prevPlays?: PlayEpa; participation?: Participation; prevParticipation?: Participation; personnelCounts?: PersonnelCounts },
+  inp: { season: number; games: Game[]; snaps: SnapRow[]; plays?: PlayEpa; prevPlays?: PlayEpa; participation?: Participation; prevParticipation?: Participation; personnelCounts?: PersonnelCounts; personnelFit?: { heavyScale: number; twoTeScale: number }; participationCredit?: string },
   src: PersonnelSourceConfig = PERSONNEL_SOURCE,
-  cfg: PersonnelConfig = PERSONNEL,
+  base: PersonnelConfig = PERSONNEL,
 ): Personnel {
   assertPersonnelAllowed(src);
+  const cfg: PersonnelConfig = { ...base, ...inp.personnelFit };
+  const credit = inp.participationCredit ?? '';
   return {
     method: cfg.label,
     estimate: personnelEstimate(inp.snaps, inp.games, cfg),
-    exactCurrent: inp.participation && inp.plays ? exactPersonnel(inp.season, inp.participation, inp.plays, cfg.ftnCredit, cfg) : null,
-    exactPrev: inp.prevParticipation && inp.prevPlays ? exactPersonnel(inp.season - 1, inp.prevParticipation, inp.prevPlays, cfg.ftnCredit, cfg) : null,
+    exactCurrent: inp.participation && inp.plays ? exactPersonnel(inp.season, inp.participation, inp.plays, credit, cfg) : null,
+    exactPrev: inp.prevParticipation && inp.prevPlays ? exactPersonnel(inp.season - 1, inp.prevParticipation, inp.prevPlays, credit, cfg) : null,
     slot: src.enabled && inp.personnelCounts ? slotPersonnel(inp.season, inp.personnelCounts, src) : null,
   };
 }

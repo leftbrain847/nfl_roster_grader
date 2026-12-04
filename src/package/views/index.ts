@@ -1012,6 +1012,13 @@ function tradeVerdict(t: TradeCard): HTMLElement {
   return el('p', { className: 'trade-verdict', text: `Net value: ${sides.map((s) => `${s.team} ${s.net >= 0 ? '+' : ''}${tradeMoney(s.net)}`).join(' · ')}` });
 }
 
+/** How a pick is valued, for the Moves note: the source's own words, else the table's label; none = unpriced. */
+function pickRuleText(): string {
+  if (data.draftValueLabel === null) return 'a pick is not priced (this source has no draft value table), so a trade with a pick isn’t graded.';
+  const how = src.draftValue ?? `its surplus on the ${data.draftValueLabel ?? 'draft value'} table × today’s cap × its rookie seasons`;
+  return `a pick is ${how}, a pick with no slot yet at the middle of its round, a future pick one round later per draft away.`;
+}
+
 function movesView(): HTMLElement {
   const teamCodes = [...new Set(moves.flatMap((m) => [m.team, m.from ?? '']).filter(Boolean))].sort();
   const groups = [...MOVES.positionGroups, ...(moves.some((m) => m.group === MOVES.other) ? [MOVES.other] : [])];
@@ -1064,7 +1071,7 @@ function movesView(): HTMLElement {
     el('p', { className: 'fine', text: `${list.length} moves` }),
     list.length ? el('ol', { className: 'players moves' }, items) : el('p', { className: 'fine', text: 'No moves match.' }),
     list.length > shown.length ? el('button', { className: 'more', text: `Show more (${list.length - shown.length} left)`, onClick: () => { state.moveShown += MOVES_PAGE; draw(); } }) : null,
-    el('p', { className: 'fine', text: 'Grades (0-100) judge each move for the team: how much it needed the position before the move (its unit grades from the games before; offseason and week 1–2 moves use the season so far and say so), its playoff odds before the move (contenders should add talent; teams out of the race should sell it), the player’s production this season to date, and his cap hit in each season left on his deal against what that production is worth. For the team that lets a player go, each part counts the other way. A trade from the trades file is graded as a whole, for each team, from the value it received minus the value it gave, in dollars of surplus: a player is worth what players at his position with his production percentile are paid, minus his cap hits over the seasons left (up to 4); a pick is its surplus on Ben Baldwin’s draft value chart (Open Source Football, CC BY-NC 4.0; see Credits) × today’s cap × 4 rookie seasons, a pick with no slot yet at the middle of its round, a future pick one round later per draft away. A trade with an asset that has no value (a lineman, a backup without enough snaps) isn’t graded. Not counted: cap space and dead money. Linemen, specialists and players without enough snaps to be ranked aren’t graded.' }),
+    el('p', { className: 'fine', text: `Grades (0-100) judge each move for the team: how much it needed the position before the move (its unit grades from the games before; offseason and week 1–2 moves use the season so far and say so), its playoff odds before the move (contenders should add talent; teams out of the race should sell it), the player’s production this season to date, and his cap hit in each season left on his deal against what that production is worth. For the team that lets a player go, each part counts the other way. A trade from the trades file is graded as a whole, for each team, from the value it received minus the value it gave, in dollars of surplus: a player is worth what players at his position with his production percentile are paid, minus his cap hits over the seasons left (up to 4); ${pickRuleText()} A trade with an asset that has no value (a lineman, a backup without enough snaps) isn’t graded. Not counted: cap space and dead money. Linemen, specialists and players without enough snaps to be ranked aren’t graded.` }),
     el('p', { className: 'fine', text: 'In-season moves are read from week-to-week changes in the weekly rosters, so they are dated by week, and a player who went straight from one roster to another is listed as a trade or waiver claim (the rosters don’t say which), unless players went both ways between the two teams that week or the trades file has it. The trades file is updated a few times a year; its date is in Sources below.' }),
   ]);
 }
@@ -1182,11 +1189,11 @@ function exactTable(ex: PersonnelExact, team: string): HTMLElement | null {
 
 function personnelView(): HTMLElement {
   const pe = data.thisWeek?.personnel;
-  const link = el('span', { className: 'ext', text: `${PERSONNEL.exactLink.label} (${PERSONNEL.exactLink.url})` });
+  const link = el('span', { className: 'ext', text: `${src.personnel.link.label} (${src.personnel.link.url})` });
   const head = [
     el('h2', { className: 'pos-title', text: 'Personnel' }),
     el('p', { className: 'fine' }, [
-      el('span', { text: `${pe?.slot ? `Exact: ${pe.slot.credit}.` : `${PERSONNEL.label}: average backs, tight ends and receivers on the field per offensive snap, and the share of snaps in 11, 12 and heavy sets (2+ TE or 2+ RB) those averages imply. Typical error against FTN's exact ${PERSONNEL.fittedOn} numbers: a few points over a season, more for one game (see Method).`} Exact current numbers: ` }),
+      el('span', { text: `${pe?.slot ? `Exact: ${pe.slot.credit}.` : `${PERSONNEL.label}: average backs, tight ends and receivers on the field per offensive snap, and the share of snaps in 11, 12 and heavy sets (2+ TE or 2+ RB) those averages imply. ${src.personnel.accuracy}`} Exact current numbers: ` }),
       link,
       el('span', { text: '.' }),
     ]),
@@ -1254,7 +1261,7 @@ function practiceView(): HTMLElement {
   const pr = data.thisWeek?.practice;
   const head = [
     el('h2', { className: 'pos-title', text: 'Practice and game status' }),
-    el('p', { className: 'fine', text: `${pr?.note ?? src.practiceNote} Game status = the designation for this week's game (Out, Doubtful, Questionable). From ${src.injuries}.` }),
+    el('p', { className: 'fine', text: `${src.practiceNote} Game status = the designation for this week's game (Out, Doubtful, Questionable). From ${src.injuries}.` }),
   ];
   if (!pr) return el('div', { className: 'rankings' }, [...head, el('p', { className: 'fine', text: 'No injury reports on file.' })]);
   if (!pr.published) return el('div', { className: 'rankings' }, [...head, el('p', { className: 'fine', text: `Week ${pr.week}'s first report isn't in yet (reports come out Wednesday to Friday; the file has through week ${pr.latestWeek}).` })]);
@@ -1427,12 +1434,12 @@ function footer(): HTMLElement {
     el('p', { text: `Fantasy points allowed (This week): PPR points per game each defense gave up to quarterbacks, backs (fullbacks included), receivers and tight ends, from ${src.weeklyStats}, over the season and the last ${FANTASY_ALLOWED.recentWeeks} weeks played. Adjusted for the offenses faced with the unit grades' ridge regression on game totals (points = average + offense + defense + home), each team shrunk toward average as if it had ${FANTASY_ALLOWED.lambdaGames} extra average games. Rank 1 = allows the most.` }),
     el('p', { text: `Red zone usage (This week): targets and carries from play-by-play with the ball snapped ${RED_ZONE.zones.map((z) => `at or inside the ${z.maxYardline}`).join(' or ')}, by player and week, with each player's share of his team's. A sack or an aborted play is not a target; kneels, spikes and two-point tries are left out.` }),
     el('p', { text: `Depth charts (team sheets): ${src.depthMethod}. The newest snapshot is compared with the newest one from at least ${DEPTH.minDaysBefore} ${DEPTH.minDaysBefore === 1 ? 'day' : 'days'} earlier: New = not on that slot before, Up / Down = moved on it, Off the chart = was on it. Designations are this week's injury report (${src.injuryFile}) or a reserve list on the weekly roster.` }),
-    el('p', { text: `Personnel (This week), ${PERSONNEL.label.toLowerCase()}: average backs (fullbacks included), tight ends and receivers on the field per offensive snap = that position's offense snaps over the team's (${src.advancedStats} snap counts). If a team only used 1 or 2 tight ends, its 2-TE share would be the TE average minus 1; real teams spread wider, so that share is scaled down by factors fitted on ${PERSONNEL.fittedOn}: heavy (2+ TE or 2+ RB) = ${PERSONNEL.heavyScale} × ((TE − 1) + (RB − 1)), 12 = ${PERSONNEL.twoTeScale} × (TE − 1), 11 = 1 − heavy − (WR − 3), each part clamped to 0-1. Against FTN's exact ${PERSONNEL.fittedOn} participation (fitted leaving each team out): over a season, mean error about 4 points for 11, 5-6 for 12 and 4 for heavy, rank correlation 0.85 / 0.71 / 0.90; for one game about 6 / 8 / 5 points. Exact current numbers: ${PERSONNEL.exactLink.url}. When FTN participation for a season is on nflverse, the exact shares and EPA per play by grouping are shown for it (${PERSONNEL.ftnCredit}; tables derived from it are shared under the same license).` }),
+    el('p', { text: `Personnel (This week), ${PERSONNEL.label.toLowerCase()}: average backs (fullbacks included), tight ends and receivers on the field per offensive snap = that position's offense snaps over the team's (${src.advancedStats} snap counts). If a team only used 1 or 2 tight ends, its 2-TE share would be the TE average minus 1; real teams spread wider, so that share is scaled down by ${src.personnel.method}` }),
     el('p', { text: `Matchups (This week): for each game this week, each offense's pass and rush grades against the other team's pass and rush defense grades (EPA-based, as on the board), the gap between them (${MATCHUP.edgeWords.map(([n, w]) => `${w} ${n >= 0 ? '+' : ''}${n} or more`).join(', ')}, else ${MATCHUP.fallbackWord.toLowerCase()}), and the other This week views for the two teams. Players view: every ranked player in a game this week, his production score against the grade of the opposing unit his position faces (${POSITION_GROUPS.map((g) => `${g} vs ${MATCHUP.versus[g].label}`).join(', ')}); pass pro is the line's team grade from pressure rate allowed, not a per-lineman stat.` }),
     el('p', { text: `Base salary left: the part of this season's base salary still to be paid (${data.payWeeks ?? TRADE_COST.payWeeks} weekly checks), which a team trading for the player takes on. It leaves out bonuses and incentives; the signing bonus stays with the old team. Team cap room isn't shown: the open contracts data has no dead money, so it can't be computed reliably.` }),
     el('h3', { text: 'Credits' }),
     ...src.credits.map((c) => el('p', { text: c })),
-    data.thisWeek?.personnel?.exactCurrent || data.thisWeek?.personnel?.exactPrev ? el('p', { text: `Exact personnel: ${PERSONNEL.ftnCredit}, creativecommons.org/licenses/by-sa/4.0. Changed: summed by team and grouping and joined to nflfastR EPA; those tables are shared under CC BY-SA 4.0.` }) : null,
+    data.thisWeek?.personnel?.exactCurrent || data.thisWeek?.personnel?.exactPrev ? el('p', { text: src.personnel.exactCredit }) : null,
     data.thisWeek?.personnel?.slot ? el('p', { text: `Exact current personnel: ${data.thisWeek.personnel.slot.credit}` }) : null,
     data.ratingsCredit ? el('p', { text: `Ratings: ${data.ratingsCredit}` }) : null,
   ]);
@@ -1468,6 +1475,9 @@ function draw(): void {
 
 const onKey = (e: KeyboardEvent): void => {
   if (e.key !== 'Escape') return;
+  // only for this component: focus inside root, or nothing focused (the page body); a host's own field keeps its Escape
+  const t = e.target as Node | null;
+  if (t && t !== root.ownerDocument.body && t !== root.ownerDocument.documentElement && !root.contains(t)) return;
   if (state.comparing) closeCompare();
   else if (state.player) closePlayer();
   else if (state.team) closeTeam();

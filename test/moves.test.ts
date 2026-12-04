@@ -71,7 +71,7 @@ describe('trades and the draft', () => {
       trades: [{ id: '9', date: '2026-10-30', gave: 'AAA', received: 'BBB', pfr: null, name: 'Late Deal', pickSeason: null, pickRound: null }],
     });
     expect(moves.map((m) => m.name)).toEqual(['Late Deal', 'First', 'Second']);
-    expect(moves[1]).toMatchObject({ when: '2026 draft', date: MOVES.draftDay[2026], detail: 'Round 1, pick 1 overall' });
+    expect(moves[1]).toMatchObject({ when: '2026 draft', date: NFL_LEAGUE.calendar.draft.firstDay[2026], detail: 'Round 1, pick 1 overall' });
   });
 
   it('positions from any file map to one filter group', () => {

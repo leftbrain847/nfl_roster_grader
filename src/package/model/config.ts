@@ -117,7 +117,7 @@ export interface PlayoffSimConfig {
   seed: number;
   /** Home-field advantage, points. */
   homeFieldPoints: number;
-  /** Standard deviation of an NFL game's margin around the expected margin, points. */
+  /** Standard deviation of a game's margin around the expected margin, points. */
   marginSd: number;
   /** Probability a simulated game ends tied. */
   tieProbability: number;
@@ -204,36 +204,36 @@ export interface StatDef {
   suffix?: string;
   /** Lower is better (sack rate, drops, yards allowed). */
   lowerIsBetter?: boolean;
-  /** Where it comes from, for the footnote on each score. */
+  /** Which input tables (src/package/contract.ts) it comes from. Documentation only: not shown. */
   source: string;
 }
 
 export const STATS: Record<StatKey, StatDef> = {
-  epaPerDropback: { label: 'EPA/dropback', decimals: 2, source: 'play-by-play' },
-  successRate: { label: 'Success rate', decimals: 0, suffix: '%', source: 'play-by-play' },
-  cpoe: { label: 'CPOE', decimals: 1, source: 'Next Gen Stats' },
-  sackRate: { label: 'Sack rate', decimals: 1, suffix: '%', lowerIsBetter: true, source: 'play-by-play' },
-  pressureToSack: { label: 'Pressure-to-sack', decimals: 0, suffix: '%', lowerIsBetter: true, source: 'PFR' },
-  rushEpaPerCarry: { label: 'EPA/carry', decimals: 2, source: 'play-by-play' },
-  rushSuccessRate: { label: 'Success rate', decimals: 0, suffix: '%', source: 'play-by-play' },
-  ryoePerCarry: { label: 'RYOE/carry', decimals: 2, source: 'Next Gen Stats' },
-  yacPerCarry: { label: 'Yds after contact/carry', decimals: 2, source: 'PFR' },
-  brokenTacklesPerCarry: { label: 'Broken tackles/carry', decimals: 2, source: 'PFR' },
-  epaPerTarget: { label: 'EPA/target', decimals: 2, source: 'play-by-play' },
-  targetShare: { label: 'Target share', decimals: 0, suffix: '%', source: 'play-by-play' },
-  separation: { label: 'Separation (yds)', decimals: 1, source: 'Next Gen Stats' },
-  yacOverExpected: { label: 'YAC over expected', decimals: 1, source: 'Next Gen Stats' },
-  dropRate: { label: 'Drop rate', decimals: 1, suffix: '%', lowerIsBetter: true, source: 'PFR' },
-  pressuresPer100: { label: 'Pressures/100 snaps', decimals: 1, source: 'PFR' },
-  sacksPer100: { label: 'Sacks/100 snaps', decimals: 1, source: 'play-by-play' },
-  tflPer100: { label: 'TFL/100 snaps', decimals: 1, source: 'play-by-play' },
-  bigPlaysPer100: { label: 'Big-play EPA/100 snaps', decimals: 1, source: 'play-by-play' },
-  tacklesPer100: { label: 'Tackles/100 snaps', decimals: 1, source: 'play-by-play' },
-  missedTackleRate: { label: 'Missed tackle rate', decimals: 0, suffix: '%', lowerIsBetter: true, source: 'PFR' },
-  yardsPerTargetAllowed: { label: 'Yds/target allowed', decimals: 1, lowerIsBetter: true, source: 'PFR' },
-  ratingAllowed: { label: 'Rating allowed', decimals: 0, lowerIsBetter: true, source: 'PFR' },
-  completionAllowed: { label: 'Comp % allowed', decimals: 0, suffix: '%', lowerIsBetter: true, source: 'PFR' },
-  ballsPlayedPerTarget: { label: 'INT+PD/target', decimals: 2, source: 'play-by-play + PFR' },
+  epaPerDropback: { label: 'EPA/dropback', decimals: 2, source: 'playerGames' },
+  successRate: { label: 'Success rate', decimals: 0, suffix: '%', source: 'playerGames' },
+  cpoe: { label: 'CPOE', decimals: 1, source: 'ngs tables' },
+  sackRate: { label: 'Sack rate', decimals: 1, suffix: '%', lowerIsBetter: true, source: 'playerGames' },
+  pressureToSack: { label: 'Pressure-to-sack', decimals: 0, suffix: '%', lowerIsBetter: true, source: 'pfr tables' },
+  rushEpaPerCarry: { label: 'EPA/carry', decimals: 2, source: 'playerGames' },
+  rushSuccessRate: { label: 'Success rate', decimals: 0, suffix: '%', source: 'playerGames' },
+  ryoePerCarry: { label: 'RYOE/carry', decimals: 2, source: 'ngs tables' },
+  yacPerCarry: { label: 'Yds after contact/carry', decimals: 2, source: 'pfr tables' },
+  brokenTacklesPerCarry: { label: 'Broken tackles/carry', decimals: 2, source: 'pfr tables' },
+  epaPerTarget: { label: 'EPA/target', decimals: 2, source: 'playerGames' },
+  targetShare: { label: 'Target share', decimals: 0, suffix: '%', source: 'playerGames' },
+  separation: { label: 'Separation (yds)', decimals: 1, source: 'ngs tables' },
+  yacOverExpected: { label: 'YAC over expected', decimals: 1, source: 'ngs tables' },
+  dropRate: { label: 'Drop rate', decimals: 1, suffix: '%', lowerIsBetter: true, source: 'pfr tables' },
+  pressuresPer100: { label: 'Pressures/100 snaps', decimals: 1, source: 'pfr tables' },
+  sacksPer100: { label: 'Sacks/100 snaps', decimals: 1, source: 'playerGames' },
+  tflPer100: { label: 'TFL/100 snaps', decimals: 1, source: 'playerGames' },
+  bigPlaysPer100: { label: 'Big-play EPA/100 snaps', decimals: 1, source: 'playerGames' },
+  tacklesPer100: { label: 'Tackles/100 snaps', decimals: 1, source: 'playerGames' },
+  missedTackleRate: { label: 'Missed tackle rate', decimals: 0, suffix: '%', lowerIsBetter: true, source: 'pfr tables' },
+  yardsPerTargetAllowed: { label: 'Yds/target allowed', decimals: 1, lowerIsBetter: true, source: 'pfr tables' },
+  ratingAllowed: { label: 'Rating allowed', decimals: 0, lowerIsBetter: true, source: 'pfr tables' },
+  completionAllowed: { label: 'Comp % allowed', decimals: 0, suffix: '%', lowerIsBetter: true, source: 'pfr tables' },
+  ballsPlayedPerTarget: { label: 'INT+PD/target', decimals: 2, source: 'playerGames + pfrDef' },
 };
 
 /**
@@ -266,7 +266,7 @@ export interface PositionConfig {
   weights: Partial<Record<StatKey, number>>;
   /**
    * Qualifying minimum, per team game played, so it scales through the season: `per` is the volume measure.
-   * dropbacks/carries/targets come from play-by-play; snaps from PFR snap counts (defense snaps).
+   * dropbacks/carries/targets come from play-by-play; snaps from the snap counts (defense snaps).
    */
   minimum: { per: 'dropbacks' | 'carries' | 'targets' | 'defenseSnaps'; perTeamGame: number };
 }
@@ -400,9 +400,9 @@ export interface LineDef {
 
 export const LINE: Record<LineKey, LineDef> = {
   /** QB pressures (PFR) per dropback (play-by-play), in the games PFR covers. */
-  passPro: { label: 'Pass protection', stat: 'pressure rate allowed', decimals: 1, suffix: '%', lowerIsBetter: true, source: 'PFR + play-by-play' },
+  passPro: { label: 'Pass protection', stat: 'pressure rate allowed', decimals: 1, suffix: '%', lowerIsBetter: true, source: 'pfrPass + playerGames' },
   /** Rushing yards before contact per carry (PFR), all ball carriers. Scheme and backs affect it too. */
-  runBlock: { label: 'Run blocking', stat: 'yds before contact/carry', decimals: 2, source: 'PFR' },
+  runBlock: { label: 'Run blocking', stat: 'yds before contact/carry', decimals: 2, source: 'pfrRush' },
 };
 
 export interface LineTargetConfig {
@@ -443,14 +443,12 @@ export interface LogColumn {
   label: string;
   /** Spoken name, for the column's tooltip and screen readers. */
   title: string;
-  /** Columns of the nflverse weekly player stats file, added together. */
-  from: string[];
   decimals: number;
 }
 
 export interface GameLogConfig {
-  /** nflverse position_group -> which set of columns the player's log shows. Groups not listed get no page. */
-  groupKind: Record<string, LogKind>;
+  /** The columns of PlayerWeek.v for each kind, in order (a source fills them; the nflverse adapter's spelling of
+   * each is in src/sources/nflverse/conventions.ts, NFLVERSE_GAME_LOG). */
   columns: Record<LogKind, LogColumn[]>;
   /** Which snap count is the player's share: offense or defense. */
   snapSide: Record<LogKind, 'off' | 'def'>;
@@ -460,40 +458,39 @@ export interface GameLogConfig {
 }
 
 export const GAME_LOG: GameLogConfig = {
-  groupKind: { QB: 'QB', RB: 'SKILL', WR: 'SKILL', TE: 'SKILL', DL: 'DEF', LB: 'DEF', DB: 'DEF' },
   columns: {
     QB: [
-      { label: 'Cmp', title: 'Completions', from: ['completions'], decimals: 0 },
-      { label: 'Att', title: 'Pass attempts', from: ['attempts'], decimals: 0 },
-      { label: 'Yds', title: 'Passing yards', from: ['passing_yards'], decimals: 0 },
-      { label: 'TD', title: 'Passing touchdowns', from: ['passing_tds'], decimals: 0 },
-      { label: 'Int', title: 'Interceptions thrown', from: ['passing_interceptions'], decimals: 0 },
-      { label: 'Sk', title: 'Sacks taken', from: ['sacks_suffered'], decimals: 0 },
-      { label: 'Car', title: 'Carries', from: ['carries'], decimals: 0 },
-      { label: 'RuYd', title: 'Rushing yards', from: ['rushing_yards'], decimals: 0 },
-      { label: 'RuTD', title: 'Rushing touchdowns', from: ['rushing_tds'], decimals: 0 },
-      { label: 'EPA', title: 'Expected points added, passing plus rushing', from: ['passing_epa', 'rushing_epa'], decimals: 1 },
-      { label: 'PPR', title: 'Fantasy points (PPR scoring)', from: ['fantasy_points_ppr'], decimals: 1 },
+      { label: 'Cmp', title: 'Completions', decimals: 0 },
+      { label: 'Att', title: 'Pass attempts', decimals: 0 },
+      { label: 'Yds', title: 'Passing yards', decimals: 0 },
+      { label: 'TD', title: 'Passing touchdowns', decimals: 0 },
+      { label: 'Int', title: 'Interceptions thrown', decimals: 0 },
+      { label: 'Sk', title: 'Sacks taken', decimals: 0 },
+      { label: 'Car', title: 'Carries', decimals: 0 },
+      { label: 'RuYd', title: 'Rushing yards', decimals: 0 },
+      { label: 'RuTD', title: 'Rushing touchdowns', decimals: 0 },
+      { label: 'EPA', title: 'Expected points added, passing plus rushing', decimals: 1 },
+      { label: 'PPR', title: 'Fantasy points (PPR scoring)', decimals: 1 },
     ],
     SKILL: [
-      { label: 'Car', title: 'Carries', from: ['carries'], decimals: 0 },
-      { label: 'RuYd', title: 'Rushing yards', from: ['rushing_yards'], decimals: 0 },
-      { label: 'RuTD', title: 'Rushing touchdowns', from: ['rushing_tds'], decimals: 0 },
-      { label: 'Tgt', title: 'Targets', from: ['targets'], decimals: 0 },
-      { label: 'Rec', title: 'Receptions', from: ['receptions'], decimals: 0 },
-      { label: 'ReYd', title: 'Receiving yards', from: ['receiving_yards'], decimals: 0 },
-      { label: 'ReTD', title: 'Receiving touchdowns', from: ['receiving_tds'], decimals: 0 },
-      { label: 'EPA', title: 'Expected points added, rushing plus receiving', from: ['rushing_epa', 'receiving_epa'], decimals: 1 },
-      { label: 'PPR', title: 'Fantasy points (PPR scoring)', from: ['fantasy_points_ppr'], decimals: 1 },
+      { label: 'Car', title: 'Carries', decimals: 0 },
+      { label: 'RuYd', title: 'Rushing yards', decimals: 0 },
+      { label: 'RuTD', title: 'Rushing touchdowns', decimals: 0 },
+      { label: 'Tgt', title: 'Targets', decimals: 0 },
+      { label: 'Rec', title: 'Receptions', decimals: 0 },
+      { label: 'ReYd', title: 'Receiving yards', decimals: 0 },
+      { label: 'ReTD', title: 'Receiving touchdowns', decimals: 0 },
+      { label: 'EPA', title: 'Expected points added, rushing plus receiving', decimals: 1 },
+      { label: 'PPR', title: 'Fantasy points (PPR scoring)', decimals: 1 },
     ],
     DEF: [
-      { label: 'Tkl', title: 'Tackles, solo and assisted', from: ['def_tackles_solo', 'def_tackles_with_assist', 'def_tackle_assists'], decimals: 0 },
-      { label: 'TFL', title: 'Tackles for loss', from: ['def_tackles_for_loss'], decimals: 0 },
-      { label: 'Sck', title: 'Sacks', from: ['def_sacks'], decimals: 1 },
-      { label: 'QBH', title: 'Quarterback hits', from: ['def_qb_hits'], decimals: 0 },
-      { label: 'Int', title: 'Interceptions', from: ['def_interceptions'], decimals: 0 },
-      { label: 'PD', title: 'Passes defended', from: ['def_pass_defended'], decimals: 0 },
-      { label: 'FF', title: 'Forced fumbles', from: ['def_fumbles_forced'], decimals: 0 },
+      { label: 'Tkl', title: 'Tackles, solo and assisted', decimals: 0 },
+      { label: 'TFL', title: 'Tackles for loss', decimals: 0 },
+      { label: 'Sck', title: 'Sacks', decimals: 1 },
+      { label: 'QBH', title: 'Quarterback hits', decimals: 0 },
+      { label: 'Int', title: 'Interceptions', decimals: 0 },
+      { label: 'PD', title: 'Passes defended', decimals: 0 },
+      { label: 'FF', title: 'Forced fumbles', decimals: 0 },
     ],
   },
   snapSide: { QB: 'off', SKILL: 'off', DEF: 'def' },
@@ -532,7 +529,7 @@ export interface ValueConfig {
   fantasy: LineupRules & {
     /** The game-log column that holds fantasy points. */
     pointsColumn: string;
-    /** To be listed: this many points per game, by nflverse position. Positions not listed aren't fantasy positions. */
+    /** To be listed: this many points per game, by position. Positions not listed aren't fantasy positions. */
     minPerGame: Record<string, number>;
     /** ...in at least this share of his team's games. */
     minGameShare: number;
@@ -577,18 +574,10 @@ export interface MovesConfig {
   /** The filter's groups, in order. */
   positionGroups: string[];
   other: string;
-  /** Pro Football Reference team codes (draft file) -> the nflverse codes used everywhere else. */
-  teamCodes: Record<string, string>;
-  /** The first day of each season's draft, for sorting draft picks by date (the draft file has no dates). */
-  draftDay: Record<number, string>;
-  /** Month-day used for a season missing from draftDay. */
-  draftDayFallback: string;
-  /** The draft runs this many days from its first day: a pick for that draft traded during it is still a current pick. */
-  draftDays: number;
   /**
-   * Weekly roster status codes: ACT active, INA game-day inactive, RES reserve (injured reserve and similar),
-   * DEV practice squad, CUT released, RET retired. `traded` lists codes that mean the player was traded (none
-   * documented today). Codes not listed here produce no move.
+   * Weekly roster status codes (the contract's vocabulary, src/package/contract.ts): ACT active, INA game-day
+   * inactive, RES reserve (injured reserve and similar), DEV practice squad, CUT released, RET retired. `traded`
+   * lists codes that mean the player was traded. Codes not listed here produce no move.
    */
   status: { active: string[]; reserve: string; practice: string; released: string; retired: string; traded: string[] };
   labels: Record<MoveKind, string>;
@@ -607,11 +596,6 @@ export const MOVES: MovesConfig = {
   },
   positionGroups: ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB', 'ST'],
   other: 'Other',
-  teamCodes: { GNB: 'GB', KAN: 'KC', LAR: 'LA', LVR: 'LV', NOR: 'NO', NWE: 'NE', SFO: 'SF', TAM: 'TB', SDG: 'LAC', STL: 'LA', OAK: 'LV' },
-  draftDay: { 2025: '2025-04-24', 2026: '2026-04-23' },
-  draftDayFallback: '04-30',
-  draftDays: 3,
-  // TRD, TRT and TRC show up a handful of times a season with no documented meaning, so they mark no trade
   status: { active: ['ACT', 'INA'], reserve: 'RES', practice: 'DEV', released: 'CUT', retired: 'RET', traded: [] },
   labels: {
     trade: 'Trade', moved: 'Trade or claim', draft: 'Drafted', signed: 'Signed', released: 'Released', reserve: 'Reserve',
@@ -670,13 +654,10 @@ export const MOVE_GRADE: MoveGradeConfig = {
 // ---------------------------------------------------------------------------------------------------------------
 
 export interface PickValueConfig {
-  /** This season's salary cap, millions: turns the chart's % of cap into dollars. 2026: $301.2M (NFL, Feb 27 2026). */
-  capMillions: number;
-  /** The chart's surplus is per season over the rookie deal: this many seasons. */
-  rookieYears: number;
-  picksPerRound: number;
-  /** A pick whose slot isn't known yet is valued at this pick of its round (16 = the middle). */
-  unknownSlot: number;
+  /** A pick whose slot isn't known yet is valued at this share of the way through its round (0.5 = the middle:
+   * pick 16 of 32). The cap, the rookie seasons and the picks per round come from the source (DraftValueTable,
+   * LeagueStructure.calendar.draft). */
+  unknownSlotShare: number;
   /**
    * Future picks. 'round': a pick N drafts away is valued one round later per draft (the trade-market convention:
    * a future 1st is priced like a 2nd), and past round 7 it keeps the last pick's value. 'rate': its value falls by
@@ -688,10 +669,7 @@ export interface PickValueConfig {
 }
 
 export const PICK_VALUE: PickValueConfig = {
-  capMillions: 301.2,
-  rookieYears: 4,
-  picksPerRound: 32,
-  unknownSlot: 16,
+  unknownSlotShare: 0.5,
   future: { rule: 'round', rate: 0.1 },
   scaleMillions: 25,
 };
@@ -723,14 +701,14 @@ export const THIS_WEEK: ThisWeekConfig = { label: 'This week' };
 export type FantasyPos = 'QB' | 'RB' | 'WR' | 'TE';
 
 /**
- * Fantasy points allowed: the PPR points each defense gave up to each position, per game, from the nflverse weekly
+ * Fantasy points allowed: the PPR points each defense gave up to each position, per game, from the weekly
  * player stats (the opponent column says which defense). Opponent-adjusted the same way as the unit grades: a ridge
  * regression, points(game) = mu + offense[team] + defense[opponent] + home, one cell per team-game, each team effect
  * shrunk toward average as if it had `lambdaGames` extra average games.
  */
 export interface FantasyAllowedConfig {
   positions: FantasyPos[];
-  /** nflverse position -> fantasy position. Positions not listed don't count (a QB catching a pass counts as QB). */
+  /** Position -> fantasy position. Positions not listed don't count (a QB catching a pass counts as QB). */
   positionMap: Record<string, FantasyPos>;
   /** The game-log column that holds PPR points (the same column in the QB and skill logs). */
   pointsColumn: string;
@@ -779,16 +757,14 @@ export const RED_ZONE: RedZoneConfig = {
 export const PBP_VERSION = 3;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Depth charts (nflverse depth_charts, dated snapshots from 2025 on) and injury designations
+// Depth charts (dated snapshots) and injury designations
 // ---------------------------------------------------------------------------------------------------------------
 
 export interface DepthConfig {
-  /** Depth chart groups shown, offense first (the file's pos_grp; special teams are left out). */
-  groups: Record<string, 'offense' | 'defense'>;
   /**
    * "Changes since the previous snapshot": the current chart is the team's newest snapshot; it is compared with the
-   * newest snapshot taken at least this many calendar days earlier (UTC dates). nflverse snapshots ESPN about twice a
-   * day, so 0 would compare with a pull from a few hours before and almost never show a change.
+   * newest snapshot taken at least this many calendar days earlier (UTC dates). A source that snapshots often (nflverse:
+   * about twice a day) would almost never show a change with 0.
    */
   minDaysBefore: number;
   /** A snapshot with fewer rows than this share of the team's current one is treated as a partial pull and skipped. */
@@ -799,7 +775,6 @@ export interface DepthConfig {
 }
 
 export const DEPTH: DepthConfig = {
-  groups: { '3WR 1TE': 'offense', 'Base 4-3 D': 'defense', 'Base 3-4 D': 'defense' },
   minDaysBefore: 1,
   minRowsShare: 0.8,
   shownPerSlot: 3,
@@ -810,40 +785,27 @@ export const DEPTH: DepthConfig = {
 export const DEPTH_VERSION = 1;
 
 export interface InjuryConfig {
-  /** report_status (the game designation) -> short label. Others show as written. */
-  gameStatus: Record<string, string>;
-  /** practice_status -> short label. */
-  practice: Record<string, string>;
   /** Weekly roster statuses shown as a designation when there is no injury report line (RES = a reserve list, e.g. IR). */
   rosterStatus: Record<string, string>;
   /** Practice list order: game designations first in this order, then practice status in this order. */
   gameOrder: string[];
   practiceOrder: string[];
-  /**
-   * What the practice column means. nflverse's injuries file has ONE practice status per player per week (the latest
-   * report), not one per day; checked Nov 15 2026 against 2026 weeks 1-10. The evening refreshes (Wed-Fri) pick up
-   * each day's update as nflverse publishes it, but the page only ever has the latest one.
-   */
-  practiceNote: string;
 }
 
 export const INJURY: InjuryConfig = {
-  gameStatus: { Out: 'Out', Doubtful: 'Doubtful', Questionable: 'Questionable' },
-  practice: { 'Did Not Participate In Practice': 'DNP', 'Limited Participation in Practice': 'Limited', 'Full Participation in Practice': 'Full' },
   rosterStatus: { RES: 'Reserve/IR' },
   gameOrder: ['Out', 'Doubtful', 'Questionable'],
   practiceOrder: ['DNP', 'Limited', 'Full'],
-  practiceNote: 'Practice = the latest practice status on this week\'s report as nflverse has it (one per player per week, not one per day).',
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// Personnel: estimated from snap counts, exact from FTN participation once a season is published
+// Personnel: estimated from snap counts, exact from per-play participation when the source has it
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
  * Personnel estimate from snap counts (no per-play data needed).
  *
- * 1. Average players on the field per offensive snap, by position: the position's offense snaps (PFR snap counts,
+ * 1. Average players on the field per offensive snap, by position: the position's offense snaps (snap counts,
  *    by each player's listed position) over the team's offense snaps (the most any one of its players played).
  * 2. Rates from the averages. If a team only ever used 1 or 2 tight ends, the share of 2-TE snaps would be exactly
  *    (average TEs - 1); likewise for backs, and 4-WR snaps = (average WRs - 3). Real teams spread wider (some 0- and
@@ -852,34 +814,25 @@ export const INJURY: InjuryConfig = {
  *      12 personnel           = twoTeScale x (TE - 1)+
  *      11 personnel           = 1 - heavy - (WR - 3)+
  *    each clamped to 0-1, where (x)+ = x clamped to 0-1. Season-to-date rates come from season-to-date averages.
- * Validated against FTN participation (pipeline/validate-personnel.ts); the scales are refit there each season.
+ * The nflverse adapter validates against FTN participation (pipeline/validate-personnel.ts) and refits the scales there.
  */
 export interface PersonnelConfig {
   /** Snap count position -> the group counted (FB counts as a back). */
   positions: Record<string, 'RB' | 'TE' | 'WR'>;
-  /** Fitted on 2025 (all 32 teams, FTN participation via nflverse; see validate-personnel.ts). */
+  /** The scales. 1 = unfitted; a source fits them to its league (ModelInputs.personnelFit; the nflverse adapter's are
+   * fitted on FTN participation, see pipeline/validate-personnel.ts). */
   heavyScale: number;
   twoTeScale: number;
-  /** Season fitted on, shown with the method. */
-  fittedOn: number;
   label: string;
-  /** Where exact current numbers are. Shown as text, without a scheme: the Play bundle check (platform) forbids any
-   * "http(s)://" string in the client, as the pick chart credit does. */
-  exactLink: { label: string; url: string };
-  /** Credit and license shown with exact FTN rates. */
-  ftnCredit: string;
   /** Groupings listed in the exact tables (others are summed as "other"). */
   groupings: string[];
 }
 
 export const PERSONNEL: PersonnelConfig = {
   positions: { RB: 'RB', FB: 'RB', HB: 'RB', TE: 'TE', WR: 'WR' },
-  heavyScale: 0.83,
-  twoTeScale: 0.62,
-  fittedOn: 2025,
+  heavyScale: 1,
+  twoTeScale: 1,
   label: 'Estimated from snap counts',
-  exactLink: { label: 'SumerSports personnel tendencies', url: 'sumersports.com/teams/offensive/personnel-tendency' },
-  ftnCredit: 'FTN Data via nflverse (CC BY-SA 4.0)',
   groupings: ['11', '12', '21', '13', '22', '10'],
 };
 

@@ -81,7 +81,7 @@ export function gradeMoves(moves: Move[], inp: MoveGradeInputs, cfg: MoveGradeCo
     if (m.pick) {
       if (!m.pickOf) return { team, score: null, word: null, reason: 'Pick not identified' };
       if (!inp.draftValue) return { team, score: null, word: null, reason: NO_DRAFT_VALUE };
-      const pp = pickPrice(m.pickOf, m.date, inp.draftValue);
+      const pp = pickPrice(m.pickOf, m.date, { table: inp.draftValue, draft: inp.league.calendar.draft });
       return { team, score: null, word: null, reason: `Worth $${pp.millions}M: ${pp.note}` };
     }
     if (!m.id) return { team, score: null, word: null, reason: 'Player not matched to a roster' };
@@ -131,5 +131,5 @@ export function gradeMoves(moves: Move[], inp: MoveGradeInputs, cfg: MoveGradeCo
     } else if (cfg.departs.includes(m.kind)) grades.push(one(m, m.team, false));   // detail reads "Released by <team>"
     return grades.length ? { ...m, grades } : m;
   });
-  return tradeValues(graded, inp.season, values, contracts, inp.draftValue, undefined, cfg);
+  return tradeValues(graded, inp.season, values, contracts, inp.draftValue ? { table: inp.draftValue, draft: inp.league.calendar.draft } : undefined, undefined, cfg);
 }

@@ -14,7 +14,7 @@ export function designations(injuries: InjuryRow[], roster: RosterPlayer[], week
   }
   for (const i of injuries) {
     if (i.wk !== week || !i.report) continue;
-    out.set(i.p, cfg.gameStatus[i.report] ?? i.report);
+    out.set(i.p, i.report);
   }
   return out;
 }
@@ -37,7 +37,7 @@ export function diffSlot(cur: DepthRow[], prev: DepthRow[] | null): { flags: Map
   return { flags, gone };
 }
 
-export function depthChartView(snap: DepthSnapshot, players: Map<string, PlayerResult>, desig: Map<string, string>, cfg: DepthConfig = DEPTH): DepthChartView {
+export function depthChartView(snap: DepthSnapshot, players: Map<string, PlayerResult>, desig: Map<string, string>, sides: Record<string, 'offense' | 'defense'> = {}): DepthChartView {
   const prevBySlot = new Map<string, DepthRow[]>();
   for (const r of snap.prev) prevBySlot.set(slotKey(r), [...(prevBySlot.get(slotKey(r)) ?? []), r]);
   const curBySlot = new Map<string, DepthRow[]>();
@@ -46,7 +46,7 @@ export function depthChartView(snap: DepthSnapshot, players: Map<string, PlayerR
   let changes = 0;
   const groups: DepthChartView['groups'] = [];
   // offense groups first, then defense, each in the file's slot order
-  const names = [...new Set(snap.rows.map((r) => r.grp))].sort((a, b) => (cfg.groups[a] === cfg.groups[b] ? a.localeCompare(b) : cfg.groups[a] === 'offense' ? -1 : 1));
+  const names = [...new Set(snap.rows.map((r) => r.grp))].sort((a, b) => (sides[a] === sides[b] ? a.localeCompare(b) : sides[a] === 'offense' ? -1 : 1));
   for (const name of names) {
     const keys = [...curBySlot.keys()].filter((k) => k.startsWith(`${name}|`)).sort((a, b) => Number(a.split('|')[1]) - Number(b.split('|')[1]));
     const slots: DepthSlotView[] = keys.map((k) => {
@@ -61,13 +61,13 @@ export function depthChartView(snap: DepthSnapshot, players: Map<string, PlayerR
       changes += gone.length;
       return { pos: cur[0]?.pos ?? k.split('|')[2] ?? '', players: entries, gone };
     });
-    groups.push({ name, side: cfg.groups[name] ?? 'offense', slots });
+    groups.push({ name, side: sides[name] ?? 'offense', slots });
   }
   return { team: snap.team, asOf: snap.dt.slice(0, 10), comparedWith: snap.prevDt ? snap.prevDt.slice(0, 10) : null, groups, changes };
 }
 
-export function depthCharts(snaps: DepthSnapshot[], players: PlayerResult[], injuries: InjuryRow[], roster: RosterPlayer[], week: number): DepthChartView[] {
+export function depthCharts(snaps: DepthSnapshot[], players: PlayerResult[], injuries: InjuryRow[], roster: RosterPlayer[], week: number, sides: Record<string, 'offense' | 'defense'> = {}): DepthChartView[] {
   const byId = new Map(players.map((p) => [p.id, p]));
   const desig = designations(injuries, roster, week);
-  return snaps.map((s) => depthChartView(s, byId, desig)).sort((a, b) => a.team.localeCompare(b.team));
+  return snaps.map((s) => depthChartView(s, byId, desig, sides)).sort((a, b) => a.team.localeCompare(b.team));
 }

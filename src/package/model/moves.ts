@@ -4,7 +4,7 @@
  * promotions, retirements, and players who changed teams. Newest first.
  */
 import { MOVES, type MoveKind, type MovesConfig } from './config.ts';
-import type { Game, ModelInputs, Move, RosterHistory } from './types.ts';
+import type { DraftCalendar, Game, ModelInputs, Move, RosterHistory } from './types.ts';
 
 const shortDate = (iso: string): string => {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
@@ -97,6 +97,11 @@ export function classifyTeamChanges(moves: Move[], traded: Map<string, string[]>
   return out;
 }
 
+/** The first day of a season's draft (the source's calendar; a season it doesn't list uses its usual month-day). */
+export function draftDay(season: number, cal: DraftCalendar): string {
+  return cal.firstDay[String(season)] ?? `${season}-${cal.fallbackMonthDay}`;
+}
+
 export function buildMoves(inp: ModelInputs, cfg: MovesConfig = MOVES): Move[] {
   const history = inp.rosterHistory ?? [];
   const byPfr = new Map(history.filter((x) => x.f).map((x) => [x.f as string, x]));
@@ -126,7 +131,7 @@ export function buildMoves(inp: ModelInputs, cfg: MovesConfig = MOVES): Move[] {
   }
 
   for (const d of inp.draft ?? []) {
-    const day = cfg.draftDay[d.season] ?? `${d.season}-${cfg.draftDayFallback}`;
+    const day = draftDay(d.season, inp.league.calendar.draft);
     out.push({
       date: day, when: `${d.season} draft`, kind: 'draft', id: d.gsis, name: d.name, pos: d.pos, group: positionGroup(d.pos, cfg),
       team: d.team, from: null, detail: `Round ${d.round}, pick ${d.pick} overall`,
