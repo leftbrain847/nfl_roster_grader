@@ -22,7 +22,8 @@
   },
   "include": [
     "pipeline",
-    "src/model",
+    "src/package/model",
+    "src/sources",
     "test/refresh.test.ts",
     "data-source.ts"
   ]

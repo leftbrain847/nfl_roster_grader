@@ -1,10 +1,10 @@
 /** Player pages: each player's game log (weekly stats joined to the schedule and snap counts) and contract. */
-import { GAME_LOG, type GameLogConfig } from './config.ts';
+import { GAME_LOG, TRADE_COST, type GameLogConfig, type TradeCostConfig } from './config.ts';
 import { contractDetail } from './contracts.ts';
 import { round } from './stats.ts';
 import type { GameLogRow, ModelInputs, PlayerProfile } from './types.ts';
 
-export function buildProfiles(inp: ModelInputs, weeksPlayed: number, cfg: GameLogConfig = GAME_LOG): PlayerProfile[] {
+export function buildProfiles(inp: ModelInputs, weeksPlayed: number, cfg: GameLogConfig = GAME_LOG, tradeCost: TradeCostConfig = TRADE_COST): PlayerProfile[] {
   const games = new Map(inp.games.map((g) => [g.id, g]));
   // snap counts are keyed by PFR id; the roster maps a player to his
   const pfrOf = new Map<string, string>();
@@ -66,7 +66,7 @@ export function buildProfiles(inp: ModelInputs, weeksPlayed: number, cfg: GameLo
       pos: last.pos,
       kind: last.kind,
       log,
-      contract: c ? contractDetail(c, weeksPlayed) : null,
+      contract: c ? contractDetail(c, weeksPlayed, tradeCost) : null,
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));

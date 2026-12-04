@@ -17,6 +17,24 @@ npm run sample       # rebuild test/fixtures/sample-output.json after changing t
 
 `npm run refresh -- --offline <dir>` rebuilds from files already downloaded (as in `.cache/raw`). `REFRESH_DATE=YYYY-MM-DD` sets "today".
 
+## The package (vendorable)
+
+`src/package/` is NFL Data as a package another app can copy (football_game vendors it): the model, the input contract and the views. It imports nothing outside its folder: no pipeline, no node, no network, no clock, no `Math.random` (`test/package.test.ts` holds it). `PACKAGE_VERSION` in `src/package/index.ts` names the copy.
+
+| File | What |
+| --- | --- |
+| `src/package/index.ts` | the entry: `buildModel`, `mountNflData`, `validateInputs`, the types, `config`, `PACKAGE_VERSION` |
+| `src/package/contract.ts` | the input contract: every table and field with its units (`FIELDS`), the league structure, the optional draft-value table, and `SourceLabels` (the source's own wording). `validateInputs(x)` returns one sentence per problem, naming a missing field and the unrecognised key that is probably it misnamed |
+| `src/package/model/` | the model (pure, deterministic; all settings in `config.ts`) |
+| `src/package/views/` | `mountNflData(root, data, host)` draws into `root` and returns a teardown. Every lookup is inside `root`; the only listener outside is Escape on root's document, removed by the teardown. `host.source` words where the data came from; `host.route` / `host.onRoute` carry the route (`team-<id>`, `player-<id>`, `compare-<id>,<id>`) so the host decides whether it lives in the URL |
+| `src/package/styles.css` | every rule scoped under `.nfl-data`. Theme with `--nfl-<token>` custom properties (colours, fonts, `--nfl-radius`, `--nfl-gap`, `--nfl-section-gap`, `--nfl-pad`); the defaults are this page's |
+
+The league comes from the source: conferences, divisions, team names, playoff spots per conference and the pay calendar are `ModelInputs.league`. Ids are plain strings that only need to agree across tables.
+
+**Sources.** The nflverse pipeline (`pipeline/`) is one adapter: it builds the tables, and `src/sources/nflverse/` adds the NFL's league structure (`NFL_LEAGUE`), the page's wording (`NFLVERSE_LABELS`) and the draft value table. The page entry `src/client/main.ts` only mounts the views with those labels and keeps the route in the location hash; `src/client/page.css` is the page background around them.
+
+**Licences.** The package is this repo's code licence only. Baldwin's draft value chart (CC BY-NC 4.0) stays outside it, in `src/sources/nflverse/pickChart.ts`; the package takes an optional draft-value table (`ModelInputs.draftValue`: a label and the surplus as % of the cap per overall pick). Without one, traded picks are named but not priced, so trades holding a pick get no grade. A host that passes Baldwin's chart takes on its terms (credit, no commercial use).
+
 ## Data
 
 All from the [nflverse-data](https://github.com/nflverse/nflverse-data) GitHub releases (`pipeline/sources.ts`):
@@ -38,15 +56,15 @@ All from the [nflverse-data](https://github.com/nflverse/nflverse-data) GitHub r
 | FTN participation | `pbp_participation/pbp_participation_<season>.csv`, this season (after it ends) and last season | exact personnel shares and EPA per grouping (FTN Data via nflverse, CC BY-SA 4.0) |
 | Play-by-play, last season | `pbp/play_by_play_<season-1>.csv.gz` | EPA per play for last season's exact personnel |
 | Draft picks | `draft_picks/draft_picks.csv` | the Moves tab: this season's draft (no dates in the file: sorted on the draft's first day, `MOVES.draftDay`) |
-| Pick values | [Ben Baldwin, NFL Draft Value Chart, Open Source Football](https://www.opensourcefootball.com/posts/2023-02-23-nfl-draft-value-chart/) (its `surplus` column, in `src/model/pickChart.ts`) | trade grades: a pick's surplus value as % of the cap per rookie season. **Licensed CC BY-NC 4.0** (attribution, no commercial use): that file keeps that license, not this repo's. A future pick is valued one round later per draft away (`PICK_VALUE`) |
+| Pick values | [Ben Baldwin, NFL Draft Value Chart, Open Source Football](https://www.opensourcefootball.com/posts/2023-02-23-nfl-draft-value-chart/) (its `surplus` column, in `src/sources/nflverse/pickChart.ts`) | trade grades: a pick's surplus value as % of the cap per rookie season. **Licensed CC BY-NC 4.0** (attribution, no commercial use): that file keeps that license, not this repo's. A future pick is valued one round later per draft away (`PICK_VALUE`) |
 
-**Value** (`src/model/value.ts`, settings in `VALUE`). Cap hit = the contract's row for this season. *Production per $*: a ranked player's production score is worth the cap hit at the same percentile of pay at his position; surplus = worth minus his cap hit. The best roster under a budget takes the starters with the highest total production whose cap hits fit (found exactly: a knapsack per position, then the budget split across positions). *Fantasy per $*: PPR points per $1M of cap hit, and the best fantasy lineup under a budget. *Cap value by team* (Front office tab): surplus summed over a team's ranked players, graded 0-100 across teams. Dead money, linemen and specialists are left out.
+**Value** (`src/package/model/value.ts`, settings in `VALUE`). Cap hit = the contract's row for this season. *Production per $*: a ranked player's production score is worth the cap hit at the same percentile of pay at his position; surplus = worth minus his cap hit. The best roster under a budget takes the starters with the highest total production whose cap hits fit (found exactly: a knapsack per position, then the budget split across positions). *Fantasy per $*: PPR points per $1M of cap hit, and the best fantasy lineup under a budget. *Cap value by team* (Front office tab): surplus summed over a team's ranked players, graded 0-100 across teams. Dead money, linemen and specialists are left out.
 
 **Freshness.** Each source's footer row shows its Last-Modified date and what it covers ("through week 8 + 1 of 14 week 9 games"). States: *Current* (every played game is in), *Behind* (some aren't; the note says whether that is the usual lag or overdue), *Kept last copy* (the download failed, the file didn't parse, or it held less than our last copy, so the last good copy in `data/sources/` is used), *Missing* (no copy ever; the page builds without those stats). Only schedules, play-by-play and rosters are required; without any copy of those the refresh fails and nothing is committed.
 
 ## Model
 
-Everything tunable is in `src/model/config.ts`.
+Everything tunable is in `src/package/model/config.ts`.
 
 1. **Unit grades** (`adjust.ts`, `grades.ts`). EPA per play, regular season, garbage time removed (win probability outside 5-95%). Opponent adjustment is a **ridge regression** per play type: `EPA = mu + offense + defense + home`, with each team effect penalized as if it had 120 extra league-average plays. Why ridge over the iterative "subtract opponents' average" method: it fits all offenses and defenses jointly, so schedule imbalance is handled in one fit, and the penalty shrinks small samples toward average, which matters at 9 games. With lambda 0 it is plain least squares (the tests check it recovers known effects). Grade = 100 × normal CDF of the team's z-score (sign flipped for defense); rank 1-32. **Series success** (nflfastR `series_success`: the play's series earned a first down or TD) is graded the same way on the same plays and shown beside EPA through a toggle (`UNIT_METRICS`); the calls, odds and needs use EPA only.
 2. **Verdict** (`playoffs.ts`, `verdict.ts`). Team strength blends adjusted net EPA × 62 plays with point differential per game, regressed 30% to average. A seeded simulation plays out the remaining schedule 10,000 times (margin ~ Normal(strength gap + 1.5 home, 13.5)); per conference, 4 division winners + 3 best records make it, standings ties broken at random (not NFL tiebreakers). The page labels these "Playoff odds (rough sim)". Rules: odds ≤ 15% sell; ≥ 55% buy for the weakest unit if it grades under 45, else stand pat; in between, buy (odds ≥ 35%, easy schedule left, a hole) or sell (odds ≤ 30%, hard schedule left), else stand pat. Reason: `Buy pass rush: 9-3, pass D 27th`.
@@ -79,7 +97,7 @@ Everything tunable is in `src/model/config.ts`.
 
 **Depth charts** (`depth.ts`, `DEPTH`, `INJURY`). Team sheets show the newest nflverse depth chart snapshot (ESPN, about two a day; one file per season from 2025 on) with each player's production score and this week's injury designation (nflverse injuries `report_status`, else a reserve status on the weekly roster). Changes are flagged against the newest snapshot from at least `minDaysBefore` (1) days earlier: new on a slot, moved up or down, off the chart. A snapshot much smaller than the team's usual (a partial pull) is skipped.
 
-**This week tab** (`src/model/fantasyAllowed.ts`, settings in `THIS_WEEK` and `FANTASY_ALLOWED`). The week is the first one with a game not yet played.
+**This week tab** (`src/package/model/fantasyAllowed.ts`, settings in `THIS_WEEK` and `FANTASY_ALLOWED`). The week is the first one with a game not yet played.
 - *Fantasy points allowed*: PPR points per game each defense gave up to QB / RB (FB included) / WR / TE, from the weekly player stats (`opponent_team`), over the season and the last `recentWeeks` (4) weeks played. Adjusted with the unit grades' ridge regression on game totals (`points = mu + offense + defense + home`, penalty `lambdaGames` = 3 games). Rank 1 = allows the most.
 - *Red zone usage* (`redZone.ts`, `RED_ZONE`): targets and carries from play-by-play with `yardline_100` at or inside 20 and 10, per player per week, with each player's share of his team's. Kneels, spikes, two-point tries and sacks don't count. The saved play-by-play extract carries `PBP_VERSION`; bump it when the cutoffs change.
 - *Personnel* (`personnel.ts`, `PERSONNEL`), **estimated from snap counts**: average RBs (FB included), TEs and WRs on the field per offensive snap = the position's offense snaps / the team's offense snaps (PFR snap counts), per game and season to date. Rates: heavy (2+ TE or 2+ RB) = `heavyScale` × ((TE−1)+ + (RB−1)+); 12 = `twoTeScale` × (TE−1)+; 11 = 1 − heavy − (WR−3)+, where (x)+ is x clamped to 0-1. Unscaled, those would be exact for a team that only ever used 1-2 TEs and 1-2 RBs; real teams spread wider, so the scales (0.83, 0.62) are least-squares fits on 2025. `node pipeline/validate-personnel.ts 2025 <snap_counts_2025.csv> <pbp_participation_2025.csv> <play_by_play_2025.csv.gz> <games.csv>` compares with FTN participation and refits. 2025, scales refit leaving each team out: by team over the season, MAE 4.5 / 5.5 / 3.6 rate points for 11 / 12 / heavy, Spearman 0.85 / 0.71 / 0.90; by team-game, MAE 6.2 / 8.5 / 5.3. The page labels it "Estimated from snap counts" and names SumerSports for exact current numbers (as text: the Play bundle check forbids `https://` strings).
@@ -106,7 +124,7 @@ This repo's code license does not cover these. Each keeps its own terms, which t
 
 | What | Where in this repo / on the page | License | What we do about it |
 | --- | --- | --- | --- |
-| Draft pick values (Ben Baldwin, Open Source Football) | `src/model/pickChart.ts`; trade grades | CC BY-NC 4.0 | Credit on the page; no commercial use of that file or what's built from it |
+| Draft pick values (Ben Baldwin, Open Source Football) | `src/sources/nflverse/pickChart.ts` (outside the vendorable package, passed in as its optional draft-value table); trade grades | CC BY-NC 4.0 | Credit on the page; no commercial use of that file or what's built from it |
 | FTN participation (FTN Data via nflverse) | `data/sources/participation*.json` (per-play groupings, written by the nightly refresh); the page's exact personnel tables | CC BY-SA 4.0 | Credit with a license link and the changes made (summed by team and grouping, joined to nflfastR EPA). ShareAlike: those files and tables are offered under CC BY-SA 4.0 too. It does not reach the rest of the page or the code, which are separate works |
 
 Not used from FTN: the snap-count estimate's two scales were fitted against 2025 FTN numbers (two constants, not FTN data), and the estimate itself uses only PFR snap counts.

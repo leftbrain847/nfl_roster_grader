@@ -36,7 +36,7 @@ export const UNIT_METRICS: Record<'epa' | 'series', { label: string; short: stri
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// Opponent adjustment (ridge regression; see src/model/adjust.ts for why ridge)
+// Opponent adjustment (ridge regression; see src/package/model/adjust.ts for why ridge)
 // ---------------------------------------------------------------------------------------------------------------
 
 export interface AdjustConfig {
@@ -119,8 +119,6 @@ export interface PlayoffSimConfig {
   homeFieldPoints: number;
   /** Standard deviation of an NFL game's margin around the expected margin, points. */
   marginSd: number;
-  /** Playoff spots per conference: division winners first, then the best remaining records. */
-  spotsPerConference: number;
   /** Probability a simulated game ends tied. */
   tieProbability: number;
 }
@@ -131,7 +129,6 @@ export const PLAYOFF_SIM: PlayoffSimConfig = {
   seed: 20261109,
   homeFieldPoints: 1.5,
   marginSd: 13.5,
-  spotsPerConference: 7,
   tieProbability: 0.003,
 };
 
@@ -192,7 +189,7 @@ export const DEPTH_TO_GROUP: Record<string, PositionGroup> = {
   FS: 'S', SS: 'S', S: 'S', SAF: 'S',
 };
 
-/** Every stat a position score can use. Each is computed in src/model/players.ts from the sources named here. */
+/** Every stat a position score can use. Each is computed in src/package/model/players.ts from the sources named here. */
 export type StatKey =
   | 'epaPerDropback' | 'successRate' | 'cpoe' | 'sackRate' | 'pressureToSack'
   | 'rushEpaPerCarry' | 'rushSuccessRate' | 'ryoePerCarry' | 'yacPerCarry' | 'brokenTacklesPerCarry'
@@ -669,7 +666,7 @@ export const MOVE_GRADE: MoveGradeConfig = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// Trade value: players and draft picks in the same dollars (pick chart: src/model/pickChart.ts, Baldwin, CC BY-NC)
+// Trade value: players and draft picks in the same dollars (the pick table comes from the source: ModelInputs.draftValue)
 // ---------------------------------------------------------------------------------------------------------------
 
 export interface PickValueConfig {
@@ -688,7 +685,6 @@ export interface PickValueConfig {
   future: { rule: 'round' | 'rate'; rate: number };
   /** A team's net trade value (millions, over the horizon) that moves its trade grade halfway from 50 to 100 (tanh). */
   scaleMillions: number;
-  credit: string;
 }
 
 export const PICK_VALUE: PickValueConfig = {
@@ -698,7 +694,6 @@ export const PICK_VALUE: PickValueConfig = {
   unknownSlot: 16,
   future: { rule: 'round', rate: 0.1 },
   scaleMillions: 25,
-  credit: 'Draft pick values: “NFL Draft Value Chart” by Ben Baldwin, Open Source Football (opensourcefootball.com/posts/2023-02-23-nfl-draft-value-chart), licensed CC BY-NC 4.0 (creativecommons.org/licenses/by-nc/4.0). Changed: its surplus (% of cap per rookie season) is converted to dollars at the 2026 cap over 4 seasons, an unknown slot is valued mid-round, and a future pick one round later per draft away.',
 };
 
 export interface BuyConfig {
@@ -1100,7 +1095,7 @@ export interface RatingsSourceConfig {
   license: string;
   /**
    * Must be true to enable: only data we are allowed to republish on a public page. The refresh refuses to build
-   * with a ratings source whose terms don't allow it (src/model/ratings.ts).
+   * with a ratings source whose terms don't allow it (src/package/model/ratings.ts).
    */
   republishAllowed: boolean;
   /** Repo-relative path the refresh reads. */
@@ -1116,27 +1111,4 @@ export const RATINGS_SOURCE: RatingsSourceConfig = {
   republishAllowed: false,
   file: 'data/ratings.json',
   compositeProductionWeight: 0.5,
-};
-
-// ---------------------------------------------------------------------------------------------------------------
-// League structure (for the playoff sim)
-// ---------------------------------------------------------------------------------------------------------------
-
-export const DIVISIONS: Record<string, string[]> = {
-  'AFC East': ['BUF', 'MIA', 'NE', 'NYJ'],
-  'AFC North': ['BAL', 'CIN', 'CLE', 'PIT'],
-  'AFC South': ['HOU', 'IND', 'JAX', 'TEN'],
-  'AFC West': ['DEN', 'KC', 'LAC', 'LV'],
-  'NFC East': ['DAL', 'NYG', 'PHI', 'WAS'],
-  'NFC North': ['CHI', 'DET', 'GB', 'MIN'],
-  'NFC South': ['ATL', 'CAR', 'NO', 'TB'],
-  'NFC West': ['ARI', 'LA', 'SEA', 'SF'],
-};
-
-export const TEAM_NAMES: Record<string, string> = {
-  ARI: 'Cardinals', ATL: 'Falcons', BAL: 'Ravens', BUF: 'Bills', CAR: 'Panthers', CHI: 'Bears', CIN: 'Bengals',
-  CLE: 'Browns', DAL: 'Cowboys', DEN: 'Broncos', DET: 'Lions', GB: 'Packers', HOU: 'Texans', IND: 'Colts',
-  JAX: 'Jaguars', KC: 'Chiefs', LA: 'Rams', LAC: 'Chargers', LV: 'Raiders', MIA: 'Dolphins', MIN: 'Vikings',
-  NE: 'Patriots', NO: 'Saints', NYG: 'Giants', NYJ: 'Jets', PHI: 'Eagles', PIT: 'Steelers', SEA: 'Seahawks',
-  SF: '49ers', TB: 'Buccaneers', TEN: 'Titans', WAS: 'Commanders',
 };

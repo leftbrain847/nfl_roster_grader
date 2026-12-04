@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../pipeline/csv.ts';
 import { extractPbp } from '../pipeline/extract.ts';
-import { RED_ZONE } from '../src/model/config.ts';
-import { opportunities, redZoneUsage, share } from '../src/model/redZone.ts';
-import type { Game } from '../src/model/types.ts';
+import { RED_ZONE } from '../src/package/model/config.ts';
+import { opportunities, redZoneUsage, share } from '../src/package/model/redZone.ts';
+import type { Game } from '../src/package/model/types.ts';
 
 const COLS = ['season', 'season_type', 'game_id', 'play_id', 'pass', 'rush', 'epa', 'qb_epa', 'wp', 'success', 'sack', 'qb_hit', 'pass_attempt', 'cpoe',
   'posteam', 'defteam', 'posteam_type', 'location', 'passer_player_id', 'receiver_player_id', 'rusher_player_id',

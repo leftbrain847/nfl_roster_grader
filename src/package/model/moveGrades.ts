@@ -9,19 +9,22 @@
  *   team out of the race
  * A departure scores each part from the other side: losing a good, fairly paid player at a weak unit grades low;
  * shedding an overpaid one at a strong unit grades high. Players with no ranked production aren't graded.
- * Not in the data: cap space, dead money, and what draft picks are worth.
+ * Not in the data: cap space and dead money. Picks are priced from the source's draft value table, when it has one.
  */
 import { MOVE_GRADE, UNITS, type MoveGradeConfig } from './config.ts';
 import { seasonStateBefore, type SeasonState } from './odds.ts';
-import { pickPrice, tradeValues } from './tradeValue.ts';
+import { NO_DRAFT_VALUE, pickPrice, tradeValues } from './tradeValue.ts';
 import { round } from './stats.ts';
-import type { Contract, Game, Move, MoveGrade, PlayerResult, PlayerValue, TeamGame } from './types.ts';
+import type { Contract, DraftValueTable, Game, LeagueStructure, Move, MoveGrade, PlayerResult, PlayerValue, TeamGame } from './types.ts';
 
 export interface MoveGradeInputs {
   season: number;
   games: Game[];
   teamGames: TeamGame[];
   teams: string[];
+  league: LeagueStructure;
+  /** Draft pick values from the source; without it picks are named, unpriced. */
+  draftValue?: DraftValueTable;
   /** The season so far (unit grades, playoff odds), for teams with too few games before the move. */
   seasonNow: Pick<SeasonState, 'grades' | 'odds'>;
   players: PlayerResult[];
@@ -67,7 +70,7 @@ export function gradeMoves(moves: Move[], inp: MoveGradeInputs, cfg: MoveGradeCo
   const stateBefore = (date: string): Pick<SeasonState, 'grades' | 'odds'> => {
     let st = before.get(date);
     if (!st) {
-      st = seasonStateBefore(inp.games, inp.teamGames, inp.teams, date);
+      st = seasonStateBefore(inp.games, inp.teamGames, inp.teams, inp.league, date);
       before.set(date, st);
     }
     return st;
@@ -77,7 +80,8 @@ export function gradeMoves(moves: Move[], inp: MoveGradeInputs, cfg: MoveGradeCo
   const one = (m: Move, team: string, adds: boolean): MoveGrade => {
     if (m.pick) {
       if (!m.pickOf) return { team, score: null, word: null, reason: 'Pick not identified' };
-      const pp = pickPrice(m.pickOf, m.date);
+      if (!inp.draftValue) return { team, score: null, word: null, reason: NO_DRAFT_VALUE };
+      const pp = pickPrice(m.pickOf, m.date, inp.draftValue);
       return { team, score: null, word: null, reason: `Worth $${pp.millions}M: ${pp.note}` };
     }
     if (!m.id) return { team, score: null, word: null, reason: 'Player not matched to a roster' };
@@ -127,5 +131,5 @@ export function gradeMoves(moves: Move[], inp: MoveGradeInputs, cfg: MoveGradeCo
     } else if (cfg.departs.includes(m.kind)) grades.push(one(m, m.team, false));   // detail reads "Released by <team>"
     return grades.length ? { ...m, grades } : m;
   });
-  return tradeValues(graded, inp.season, values, contracts, undefined, cfg);
+  return tradeValues(graded, inp.season, values, contracts, inp.draftValue, undefined, cfg);
 }

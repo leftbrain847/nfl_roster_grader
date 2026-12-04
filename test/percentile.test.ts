@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_WEIGHT_SHARE, POSITIONS } from '../src/model/config.ts';
-import { scoreGroup, type Aggregates } from '../src/model/players.ts';
-import { normalCdf, ordinal, percentileOf, percentiles } from '../src/model/stats.ts';
+import { MIN_WEIGHT_SHARE, POSITIONS } from '../src/package/model/config.ts';
+import { scoreGroup, type Aggregates } from '../src/package/model/players.ts';
+import { normalCdf, ordinal, percentileOf, percentiles } from '../src/package/model/stats.ts';
 
 const vol = { dropbacks: 300, carries: 0, targets: 0, defenseSnaps: 0 };
 

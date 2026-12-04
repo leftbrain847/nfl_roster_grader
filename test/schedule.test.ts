@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_LOG, TEAM_SCHEDULE } from '../src/model/config.ts';
-import { columnIndexes, teamSchedules } from '../src/model/schedule.ts';
-import type { Game, PlayerWeek, TeamGame } from '../src/model/types.ts';
+import { GAME_LOG, TEAM_SCHEDULE } from '../src/package/model/config.ts';
+import { columnIndexes, teamSchedules } from '../src/package/model/schedule.ts';
+import type { Game, PlayerWeek, TeamGame } from '../src/package/model/types.ts';
 
 const col = (kind: 'QB' | 'SKILL' | 'DEF', title: string): number => GAME_LOG.columns[kind].findIndex((c) => c.title === title);
 const line = (kind: 'QB' | 'SKILL' | 'DEF', vals: Record<string, number>): number[] => {

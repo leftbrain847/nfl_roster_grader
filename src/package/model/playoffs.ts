@@ -3,13 +3,13 @@
  *
  * Strength (points per game better than average) blends opponent-adjusted net EPA/play x plays per game with actual
  * point differential per game, then regresses toward zero. The sim plays out every remaining regular-season game
- * many times: each game's margin is Normal(strength difference + home field, marginSd). Per conference, the four
- * division winners and the next best records make it. Simplification, stated on the page: ties in the standings
- * are broken at random, not by the NFL's tiebreakers.
+ * many times: each game's margin is Normal(strength difference + home field, marginSd). Per conference (from the
+ * source's LeagueStructure), the division winners and the next best records make it, up to its playoff spots.
+ * Simplification, stated on the page: ties in the standings are broken at random, not by the league's tiebreakers.
  */
-import { DIVISIONS, PLAYOFF_SIM, STRENGTH, type PlayoffSimConfig, type StrengthConfig } from './config.ts';
+import { PLAYOFF_SIM, STRENGTH, type PlayoffSimConfig, type StrengthConfig } from './config.ts';
 import { prng, ranks } from './stats.ts';
-import type { Game } from './types.ts';
+import type { Game, LeagueStructure } from './types.ts';
 
 export interface Record3 { wins: number; losses: number; ties: number; pointDiff: number; games: number }
 
@@ -82,14 +82,19 @@ function normal(rand: () => number): number {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-export function divisionOf(team: string): string | null {
-  for (const [d, ts] of Object.entries(DIVISIONS)) if (ts.includes(team)) return d;
+/** Every team in a division, in the league's order. */
+export const leagueTeams = (league: LeagueStructure): string[] => league.conferences.flatMap((c) => c.divisions.flatMap((d) => d.teams));
+
+/** A team's conference id and division name (null when it isn't in a division). */
+export function divisionOf(team: string, league: LeagueStructure): { conference: string; division: string } | null {
+  for (const c of league.conferences) for (const d of c.divisions) if (d.teams.includes(team)) return { conference: c.id, division: d.name };
   return null;
 }
 
 export function simulatePlayoffs(
   games: Game[],
   strength: Record<string, number>,
+  league: LeagueStructure,
   cfg: PlayoffSimConfig = PLAYOFF_SIM,
 ): Record<string, number> {
   const teams = Object.keys(strength);
@@ -98,11 +103,7 @@ export function simulatePlayoffs(
   const rand = prng(cfg.seed);
   const made: Record<string, number> = {};
   for (const t of teams) made[t] = 0;
-  const conferences = new Map<string, string[]>(); // "AFC" -> divisions
-  for (const d of Object.keys(DIVISIONS)) {
-    const c = d.split(' ')[0] as string;
-    conferences.set(c, [...(conferences.get(c) ?? []), d]);
-  }
+  const conferences = league.conferences.map((c) => c.divisions.map((d) => d.teams));
 
   for (let s = 0; s < cfg.simulations; s++) {
     const w: Record<string, number> = {};
@@ -121,15 +122,15 @@ export function simulatePlayoffs(
     const tiebreak: Record<string, number> = {};
     for (const t of teams) tiebreak[t] = rand();
     const better = (a: string, b: string): number => (w[b] ?? 0) - (w[a] ?? 0) || (tiebreak[b] ?? 0) - (tiebreak[a] ?? 0);
-    for (const divs of conferences.values()) {
+    for (const divs of conferences) {
       const winners: string[] = [];
       const rest: string[] = [];
       for (const d of divs) {
-        const ts = (DIVISIONS[d] ?? []).filter((t) => t in strength).sort(better);
+        const ts = d.filter((t) => t in strength).sort(better);
         if (ts[0]) winners.push(ts[0]);
         rest.push(...ts.slice(1));
       }
-      const wild = rest.sort(better).slice(0, Math.max(0, cfg.spotsPerConference - winners.length));
+      const wild = rest.sort(better).slice(0, Math.max(0, league.playoffSpotsPerConference - winners.length));
       for (const t of [...winners, ...wild]) made[t] = (made[t] ?? 0) + 1;
     }
   }

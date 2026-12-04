@@ -3,11 +3,11 @@
  * what it covers (game ids or latest week), which decides fresh / lagging / kept.
  */
 import { gunzipSync } from 'node:zlib';
-import { BIG_PLAYS, DEPTH, GAME_LOG, LINE_TARGETS, MOVES, PERSONNEL, PLAY_FILTER, RED_ZONE, type DepthConfig } from '../src/model/config.ts';
+import { BIG_PLAYS, DEPTH, GAME_LOG, LINE_TARGETS, MOVES, PERSONNEL, PLAY_FILTER, RED_ZONE, type DepthConfig } from '../src/package/model/config.ts';
 import type {
   Contract, ContractSeason, DepthRow, DepthSnapshot, DraftPick, Game, InjuryRow, Participation, PlayEpa, NgsPassing, NgsReceiving, NgsRushing, PfrDefRow, PfrPassRow, PfrRecRow, PfrRushRow, PlayerGame,
   PlayerWeek, RosterHistory, RosterPlayer, SnapRow, TeamGame, TradeRow,
-} from '../src/model/types.ts';
+} from '../src/package/model/types.ts';
 import { parseCsv, reader, type Table } from './csv.ts';
 import type { SourceId } from './sources.ts';
 

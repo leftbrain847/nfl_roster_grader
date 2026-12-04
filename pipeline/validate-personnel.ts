@@ -11,9 +11,9 @@
 import { readFileSync } from 'node:fs';
 import { parseCsv } from './csv.ts';
 import { decode, extractParticipation, extractPbpPlays, extractSchedules, extractSnaps } from './extract.ts';
-import { PERSONNEL, type PersonnelConfig } from '../src/model/config.ts';
-import { exactPersonnel, personnelEstimate } from '../src/model/personnel.ts';
-import type { Participation, PlayEpa } from '../src/model/types.ts';
+import { PERSONNEL, type PersonnelConfig } from '../src/package/model/config.ts';
+import { exactPersonnel, personnelEstimate } from '../src/package/model/personnel.ts';
+import type { Participation, PlayEpa } from '../src/package/model/types.ts';
 
 const [seasonArg, snapsFile, partFile, pbpFile, gamesFile] = process.argv.slice(2);
 if (!seasonArg || !snapsFile || !partFile || !pbpFile || !gamesFile) throw new Error('usage: validate-personnel.ts <season> <snaps> <participation> <pbp> <games>');

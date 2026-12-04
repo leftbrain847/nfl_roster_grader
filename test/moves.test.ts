@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MOVES } from '../src/model/config.ts';
-import { buildMoves, classifyTeamChanges, positionGroup, rosterMove } from '../src/model/moves.ts';
-import type { Game, ModelInputs, Move } from '../src/model/types.ts';
+import { NFL_LEAGUE } from '../src/sources/nflverse/league.ts';
+import { MOVES } from '../src/package/model/config.ts';
+import { buildMoves, classifyTeamChanges, positionGroup, rosterMove } from '../src/package/model/moves.ts';
+import type { Game, ModelInputs, Move } from '../src/package/model/types.ts';
 
 const empty: ModelInputs = {
-  season: 2026, games: [], teamGames: [], playerGames: [], pfrPass: [], pfrRush: [], pfrRec: [], pfrDef: [], snaps: [],
+  season: 2026, league: NFL_LEAGUE, games: [], teamGames: [], playerGames: [], pfrPass: [], pfrRush: [], pfrRec: [], pfrDef: [], snaps: [],
   ngsPassing: [], ngsReceiving: [], ngsRushing: [], roster: [], contracts: [], playerWeeks: [],
 };
 const game = (week: number, gameday: string): Game => ({ id: `g${week}`, week, gameday, home: 'AAA', away: 'BBB', homeScore: null, awayScore: null, neutral: false });

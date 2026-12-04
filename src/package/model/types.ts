@@ -1,4 +1,7 @@
-/** Shapes shared by the refresh pipeline (pipeline/), the model (src/model/) and the page (src/client/). */
+/**
+ * Shapes shared by every data source (the nflverse pipeline in pipeline/, or a host's adapter), the model
+ * (src/package/model/) and the views (src/package/views/). The documented contract over these is src/package/contract.ts.
+ */
 import type { FantasyPos, LineKey, LogKind, MoveKind, PositionGroup, RankingMode, StatKey, UnitKey, Verdict } from './config.ts';
 
 // ------------------------------------------------------------------ model inputs (compact, built from nflverse)
@@ -187,8 +190,55 @@ export interface InjuryRow {
 
 export interface DraftPick { season: number; round: number; pick: number; team: string; gsis: string | null; name: string; pos: string }
 
+/** One team in the league: its id (the abbreviation every other table uses) and display name. */
+export interface LeagueTeam {
+  name: string;
+}
+
+/** A division: its display name ("AFC East") and its teams' ids. */
+export interface LeagueDivision {
+  name: string;
+  teams: string[];
+}
+
+/** A conference: its short id ("AFC", shown on team results) and its divisions. */
+export interface LeagueConference {
+  id: string;
+  divisions: LeagueDivision[];
+}
+
+/**
+ * The league's structure, supplied by the data source (the NFL's comes with the nflverse adapter,
+ * src/sources/nflverse/league.ts). Teams are graded only if they are in a division and played.
+ */
+export interface LeagueStructure {
+  conferences: LeagueConference[];
+  /** Team id -> its display name. A team missing here shows its id. */
+  teams: Record<string, LeagueTeam>;
+  /** Playoff spots per conference: division winners first, then the best remaining records. */
+  playoffSpotsPerConference: number;
+  calendar: {
+    /** Regular-season weeks: base salary is paid in this many weekly checks (salary left to pay on a trade). */
+    payWeeks: number;
+  };
+}
+
+/**
+ * Draft pick values: for each overall pick (index 0 = pick 1), the surplus value as % of the salary cap per season
+ * over the rookie deal. Optional: without it, traded picks are named but not priced (no trade grade).
+ */
+export interface DraftValueTable {
+  /** Shown in the pricing note ("<label> surplus 3.1% of the cap per season ..."). */
+  label: string;
+  pctOfCap: readonly number[];
+}
+
 export interface ModelInputs {
   season: number;
+  /** The league's conferences, divisions, team names, playoff spots and calendar. */
+  league: LeagueStructure;
+  /** Draft pick values (optional: picks unpriced without it). */
+  draftValue?: DraftValueTable;
   games: Game[];
   teamGames: TeamGame[];
   playerGames: PlayerGame[];
@@ -766,6 +816,8 @@ export interface ModelOutput {
   /** True only for the built-in sample (no real data yet): the page shows a banner. */
   sample: boolean;
   season: number;
+  /** Base salary weekly checks in the league's season (LeagueStructure.calendar). Absent in data from before it. */
+  payWeeks?: number;
   throughWeek: number;
   /** Newest Last-Modified among the sources used, YYYY-MM-DD. */
   dataAsOf: string;

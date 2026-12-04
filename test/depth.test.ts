@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../pipeline/csv.ts';
 import { extractDepthCharts } from '../pipeline/extract.ts';
-import { DEPTH } from '../src/model/config.ts';
-import { depthChartView, designations, diffSlot } from '../src/model/depth.ts';
-import type { DepthRow, PlayerResult } from '../src/model/types.ts';
+import { DEPTH } from '../src/package/model/config.ts';
+import { depthChartView, designations, diffSlot } from '../src/package/model/depth.ts';
+import type { DepthRow, PlayerResult } from '../src/package/model/types.ts';
 
 const HEAD = 'dt,team,player_name,gsis_id,pos_grp,pos_abb,pos_slot,pos_rank';
 const line = (dt: string, team: string, name: string, id: string, grp: string, pos: string, slot: number, rank: number): string =>

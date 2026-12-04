@@ -5,7 +5,7 @@
  */
 import {
   DEPTH_TO_GROUP, MIN_WEIGHT_SHARE, POSITIONS, POSITION_GROUPS, RATE_MINIMUMS, RATINGS_SOURCE, STATS,
-  type PositionGroup, type RatingsSourceConfig, type StatKey,
+  type PositionGroup, type RatingsSourceConfig, type StatKey, type TradeCostConfig,
 } from './config.ts';
 import { playerContract } from './contracts.ts';
 import { percentiles, round } from './stats.ts';
@@ -177,6 +177,8 @@ export interface RankOptions {
   teamGames: Record<string, number>;
   /** Regular-season weeks played, for the base salary left. */
   weeksPlayed: number;
+  /** Weekly pay checks in the season (the league's calendar); default TRADE_COST. */
+  tradeCost?: TradeCostConfig;
   ratings?: Record<string, number>;
   ratingsCfg?: RatingsSourceConfig;
 }
@@ -263,7 +265,7 @@ export function rankPlayers(inp: ModelInputs, opts: RankOptions): PlayerResult[]
         scores,
         rank: i + 1,
         qualifiedAtPosition: scored.length,
-        contract: c ? playerContract(c, opts.weeksPlayed) : null,
+        contract: c ? playerContract(c, opts.weeksPlayed, opts.tradeCost) : null,
       });
     });
   }

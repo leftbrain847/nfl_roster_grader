@@ -1,7 +1,7 @@
 /** Unit grades -> team strength -> playoff odds, from any slice of the season (the whole of it, or the games before a date). */
 import { gradeUnits, type UnitGrades } from './grades.ts';
 import { records, simulatePlayoffs, strengths, type Record3 } from './playoffs.ts';
-import type { Game, TeamGame } from './types.ts';
+import type { Game, LeagueStructure, TeamGame } from './types.ts';
 
 export interface SeasonState {
   grades: UnitGrades;
@@ -10,7 +10,7 @@ export interface SeasonState {
   odds: Record<string, number>;
 }
 
-export function seasonState(games: Game[], teamGames: TeamGame[], teams: string[]): SeasonState {
+export function seasonState(games: Game[], teamGames: TeamGame[], teams: string[], league: LeagueStructure): SeasonState {
   const grades = gradeUnits(teamGames, teams);
   const recs = records(games, teams);
   // net EPA/play vs average, weighting pass and rush by the league's play mix
@@ -28,12 +28,12 @@ export function seasonState(games: Game[], teamGames: TeamGame[], teams: string[
     net[t] = off - def;
   }
   const strength = strengths(net, recs);
-  return { grades, recs, strength, odds: simulatePlayoffs(games, strength) };
+  return { grades, recs, strength, odds: simulatePlayoffs(games, strength, league) };
 }
 
 /** The season as it stood before `date`: later games unplayed, and only earlier plays graded. */
-export function seasonStateBefore(games: Game[], teamGames: TeamGame[], teams: string[], date: string): SeasonState {
+export function seasonStateBefore(games: Game[], teamGames: TeamGame[], teams: string[], league: LeagueStructure, date: string): SeasonState {
   const day = new Map(games.map((g) => [g.id, g.gameday]));
   const asOf = games.map((g) => (g.gameday < date ? g : { ...g, homeScore: null, awayScore: null }));
-  return seasonState(asOf, teamGames.filter((g) => (day.get(g.game) ?? '9999') < date), teams);
+  return seasonState(asOf, teamGames.filter((g) => (day.get(g.game) ?? '9999') < date), teams, league);
 }

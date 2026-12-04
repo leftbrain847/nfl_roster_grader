@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { COMPARE, GAME_LOG } from '../src/model/config.ts';
-import { buildComparison, comparable } from '../src/model/compare.ts';
-import type { ModelOutput, PlayerProfile, PlayerResult } from '../src/model/types.ts';
+import { COMPARE, GAME_LOG } from '../src/package/model/config.ts';
+import { buildComparison, comparable } from '../src/package/model/compare.ts';
+import type { ModelOutput, PlayerProfile, PlayerResult } from '../src/package/model/types.ts';
 
 const ranked = (id: string, group: PlayerResult['group'], score: number, rank: number, stats: PlayerResult['stats']): PlayerResult => ({
   id, name: id.toUpperCase(), team: 'AAA', group, depth: group, status: 'ACT', volume: '100 plays', stats,

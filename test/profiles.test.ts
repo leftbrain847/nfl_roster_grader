@@ -1,15 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { GAME_LOG } from '../src/model/config.ts';
-import { contractDetail } from '../src/model/contracts.ts';
-import { buildProfiles, logTotals } from '../src/model/profiles.ts';
-import type { ModelInputs, PlayerWeek } from '../src/model/types.ts';
+import { NFL_LEAGUE } from '../src/sources/nflverse/league.ts';
+import { GAME_LOG } from '../src/package/model/config.ts';
+import { contractDetail } from '../src/package/model/contracts.ts';
+import { buildProfiles, logTotals } from '../src/package/model/profiles.ts';
+import type { ModelInputs, PlayerWeek } from '../src/package/model/types.ts';
 import { parseCsv } from '../pipeline/csv.ts';
 import { contractSeasons, extractPlayerWeeks } from '../pipeline/extract.ts';
 
 const empty: ModelInputs = {
-  season: 2026, games: [], teamGames: [], playerGames: [], pfrPass: [], pfrRush: [], pfrRec: [], pfrDef: [], snaps: [],
+  season: 2026, league: NFL_LEAGUE, games: [], teamGames: [], playerGames: [], pfrPass: [], pfrRush: [], pfrRec: [], pfrDef: [], snaps: [],
   ngsPassing: [], ngsReceiving: [], ngsRushing: [], roster: [], contracts: [], playerWeeks: [],
 };
 const zeros = (kind: PlayerWeek['kind']): number[] => GAME_LOG.columns[kind].map(() => 0);

@@ -1,6 +1,6 @@
 /**
  * Roster Grader is a read-only page: no runs, no rooms, no scores. The platform still needs a GameModule to
- * register for the friends Worker, so this is the smallest valid one. The model lives in src/model/.
+ * register for the friends Worker, so this is the smallest valid one. The model lives in src/package/model/.
  */
 import type { GameModule } from '@app-builder/host';
 import config from '../app.config.json';

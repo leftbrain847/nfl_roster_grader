@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BUY, DEPTH_TO_GROUP, POSITION_GROUPS, POSITIONS, STATS, UNIT_KEYS, UNIT_NEEDS, type PositionGroup } from '../src/model/config.ts';
-import { buyTargets, tradeChips, type BuyTeam } from '../src/model/buy.ts';
-import type { PlayerResult } from '../src/model/types.ts';
+import { BUY, DEPTH_TO_GROUP, POSITION_GROUPS, POSITIONS, STATS, UNIT_KEYS, UNIT_NEEDS, type PositionGroup } from '../src/package/model/config.ts';
+import { buyTargets, tradeChips, type BuyTeam } from '../src/package/model/buy.ts';
+import type { PlayerResult } from '../src/package/model/types.ts';
 
 const player = (id: string, team: string, group: PositionGroup, production: number, status = 'ACT'): PlayerResult => ({
   id, name: id, team, group, depth: group, status, volume: '', stats: [], scores: { production }, rank: 1, qualifiedAtPosition: 1, contract: null,

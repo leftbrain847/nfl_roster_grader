@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { VERDICT } from '../src/model/config.ts';
-import { decideVerdict, needFor, scheduleWord, type VerdictInput } from '../src/model/verdict.ts';
+import { VERDICT } from '../src/package/model/config.ts';
+import { decideVerdict, needFor, scheduleWord, type VerdictInput } from '../src/package/model/verdict.ts';
 
 const base: VerdictInput = {
   record: '9-3', playoffOdds: 0.8, scheduleLeftRank: 16, teams: 32,

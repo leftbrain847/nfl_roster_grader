@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ridgeAdjust, type Cell } from '../src/model/adjust.ts';
-import { ADJUST } from '../src/model/config.ts';
-import { gradeUnits, seriesGrades } from '../src/model/grades.ts';
-import type { TeamGame } from '../src/model/types.ts';
+import { ridgeAdjust, type Cell } from '../src/package/model/adjust.ts';
+import { ADJUST } from '../src/package/model/config.ts';
+import { gradeUnits, seriesGrades } from '../src/package/model/grades.ts';
+import type { TeamGame } from '../src/package/model/types.ts';
 
 // Tiny league: 4 teams with known effects. Every pairing played once each way, 10 plays per cell, no noise.
 const OFF = { A: 0.2, B: 0.0, C: -0.1, D: -0.13 };

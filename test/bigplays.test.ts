@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BIG_PLAYS, POSITIONS } from '../src/model/config.ts';
+import { BIG_PLAYS, POSITIONS } from '../src/package/model/config.ts';
 import { parseCsv } from '../pipeline/csv.ts';
 import { extractPbp } from '../pipeline/extract.ts';
 

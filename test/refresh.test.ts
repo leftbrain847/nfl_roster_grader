@@ -6,8 +6,8 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RATINGS_SOURCE } from '../src/model/config.ts';
-import type { ModelOutput } from '../src/model/types.ts';
+import { RATINGS_SOURCE } from '../src/package/model/config.ts';
+import type { ModelOutput } from '../src/package/model/types.ts';
 import { OUTPUT_FILE, refresh, snapshotPath, type Fetcher } from '../pipeline/refresh.ts';
 import { NFLVERSE_BASE } from '../pipeline/sources.ts';
 
@@ -153,7 +153,7 @@ describe('refresh pipeline (fixtures, no network)', () => {
   });
 
   it('the exact-personnel slot is off by default and refuses data we may not republish', async () => {
-    const { PERSONNEL_SOURCE } = await import('../src/model/config.ts');
+    const { PERSONNEL_SOURCE } = await import('../src/package/model/config.ts');
     expect(PERSONNEL_SOURCE.enabled).toBe(false);
     writeFileSync(join(root, 'personnel.json'), JSON.stringify({ BUF: { 1: { 11: 40, 12: 15, 21: 5 }, 2: { 11: 30, 13: 10 } } }));
     const cfg = { ...PERSONNEL_SOURCE, enabled: true, label: 'X', license: 'test', file: 'personnel.json', republishAllowed: false };
