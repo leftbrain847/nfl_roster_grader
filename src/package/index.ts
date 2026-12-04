@@ -6,7 +6,7 @@
  *   const out = buildModel(inputs, { sources, dataAsOf });          // inputs: ModelInputs, checked by validateInputs
  *   const teardown = mountNflData(root, out, { source: labels });   // styles: styles.css, scoped under .nfl-data
  */
-export const PACKAGE_VERSION = '2.0.0';
+export const PACKAGE_VERSION = '2.0.1';
 
 export { buildModel, type BuildOptions } from './model/index.ts';
 export { mountNflData, type NflDataHost } from './views/index.ts';
