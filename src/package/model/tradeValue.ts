@@ -1,6 +1,7 @@
 /**
  * Trade value: every asset in a trades-file trade in the same dollars, so a player-for-picks deal can be judged.
- * - A pick: the Baldwin chart's surplus for its slot (% of cap per season) x the cap x the 4 rookie seasons.
+ * - A pick: the source's draft value table (ModelInputs.draftValue; the nflverse source uses Baldwin's chart): its
+ *   surplus for the slot (% of cap per season) x the cap x the 4 rookie seasons. No table: picks are named, unpriced.
  *   A slot not known yet is the middle of its round; a future pick is valued one round later per draft away
  *   (or discounted by a rate; PICK_VALUE.future).
  * - A player: what his production is worth (Value tab) minus his cap hit, summed over the seasons left on his deal
@@ -8,9 +9,8 @@
  * Each team's trade grade comes from what it got minus what it gave. Unpriced assets are named, not guessed.
  */
 import { MOVE_GRADE, MOVES, PICK_VALUE, type MoveGradeConfig, type MovesConfig, type PickValueConfig } from './config.ts';
-import { PICK_SURPLUS_PCT_OF_CAP } from './pickChart.ts';
 import { ordinal, round } from './stats.ts';
-import type { Contract, Move, PlayerValue, TradeAsset, TradeCard, TradeSide } from './types.ts';
+import type { Contract, DraftValueTable, Move, PlayerValue, TradeAsset, TradeCard, TradeSide } from './types.ts';
 import { wordFor } from './moveGrades.ts';
 
 const ROUND_NAMES = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th'];
@@ -27,9 +27,9 @@ export function nextDraft(date: string, cfg: MovesConfig = MOVES): number {
 
 export interface PickPrice { millions: number; slot: number; draftsAway: number; pct: number; discount: number; note: string }
 
-/** Pure: a pick's value as of the trade date. */
-export function pickPrice(pick: { season: number; round: number; number: number | null; conditional?: boolean }, tradeDate: string, cfg: PickValueConfig = PICK_VALUE): PickPrice {
-  const chart = PICK_SURPLUS_PCT_OF_CAP;
+/** Pure: a pick's value as of the trade date, from a draft value table. */
+export function pickPrice(pick: { season: number; round: number; number: number | null; conditional?: boolean }, tradeDate: string, table: DraftValueTable, cfg: PickValueConfig = PICK_VALUE): PickPrice {
+  const chart = table.pctOfCap;
   const away = Math.max(0, pick.season - nextDraft(tradeDate));
   const known = pick.number !== null && away === 0;
   const valuedRound = cfg.future.rule === 'round' ? pick.round + away : pick.round;
@@ -44,6 +44,9 @@ export function pickPrice(pick: { season: number; round: number; number: number 
     : `valued as pick ${slot}, less ${Math.round(cfg.future.rate * 100)}% per draft away`;
   return { millions, slot, draftsAway: away, pct, discount, note: `${label} (${how}${pick.conditional ? '; conditional, valued in full' : ''})` };
 }
+
+/** What a pick says when the source supplies no draft value table. */
+export const NO_DRAFT_VALUE = 'No draft value table from this source';
 
 const money = (m: number): string => `${m < 0 ? '-' : ''}$${Math.abs(round(m, 1))}M`;
 
@@ -61,12 +64,13 @@ export function playerSurplus(id: string, season: number, values: Map<string, Pl
 }
 
 /** Pure: one asset's value and how it was worked out. */
-export function priceAsset(m: Move, season: number, values: Map<string, PlayerValue>, contracts: Map<string, Contract>, cfg: PickValueConfig = PICK_VALUE): TradeAsset {
+export function priceAsset(m: Move, season: number, values: Map<string, PlayerValue>, contracts: Map<string, Contract>, table?: DraftValueTable, cfg: PickValueConfig = PICK_VALUE): TradeAsset {
   const base = { name: m.name, id: m.pick ? null : m.id, pos: m.pos };
   if (m.pick) {
     if (!m.pickOf) return { ...base, millions: null, how: 'Pick not identified in the trades file' };
-    const p = pickPrice(m.pickOf, m.date, cfg);
-    return { ...base, millions: p.millions, how: `${p.note}: Baldwin chart surplus ${p.pct}% of the cap per season × $${cfg.capMillions}M cap × ${cfg.rookieYears} rookie seasons${p.discount < 1 ? ` × ${round(p.discount, 2)}` : ''}` };
+    if (!table) return { ...base, millions: null, how: NO_DRAFT_VALUE };
+    const p = pickPrice(m.pickOf, m.date, table, cfg);
+    return { ...base, millions: p.millions, how: `${p.note}: ${table.label} surplus ${p.pct}% of the cap per season × $${cfg.capMillions}M cap × ${cfg.rookieYears} rookie seasons${p.discount < 1 ? ` × ${round(p.discount, 2)}` : ''}` };
   }
   const v = m.id ? values.get(m.id) : undefined;
   if (!v || !m.id) {
@@ -85,12 +89,12 @@ export function priceAsset(m: Move, season: number, values: Map<string, PlayerVa
 }
 
 /** Each trades-file trade as one card: what each team received, valued, and its grade from value in minus value out. */
-export function tradeValues(moves: Move[], season: number, values: Map<string, PlayerValue>, contracts: Map<string, Contract>, cfg: PickValueConfig = PICK_VALUE, gradeCfg: MoveGradeConfig = MOVE_GRADE): Move[] {
+export function tradeValues(moves: Move[], season: number, values: Map<string, PlayerValue>, contracts: Map<string, Contract>, table?: DraftValueTable, cfg: PickValueConfig = PICK_VALUE, gradeCfg: MoveGradeConfig = MOVE_GRADE): Move[] {
   const byTrade = new Map<string, Move[]>();
   for (const m of moves) if (m.tradeId) byTrade.set(m.tradeId, [...(byTrade.get(m.tradeId) ?? []), m]);
   const cards = new Map<string, TradeCard>();
   for (const [id, rows] of byTrade) {
-    const priced = rows.map((m) => ({ m, a: priceAsset(m, season, values, contracts, cfg) }));
+    const priced = rows.map((m) => ({ m, a: priceAsset(m, season, values, contracts, table, cfg) }));
     const unpriced = priced.filter((x) => x.a.millions === null).map((x) => x.a.name);
     const teams = [...new Set(rows.flatMap((m) => [m.team, m.from ?? '']).filter(Boolean))];
     const sides: TradeSide[] = teams.map((team) => {

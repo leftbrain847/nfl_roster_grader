@@ -1,0 +1,10 @@
+/* The public page around the NFL Data views (src/package/styles.css styles only inside .nfl-data): the page
+   background behind them and the browser's own light / dark controls, matching the package's default theme. */
+:root { color-scheme: light; }
+body { margin: 0; background: #eef1f4; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { color-scheme: dark; }
+  :root:not([data-theme='light']) body { background: #10161d; }
+}
+:root[data-theme='dark'] { color-scheme: dark; }
+:root[data-theme='dark'] body { background: #10161d; }

@@ -14,12 +14,14 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { DEPTH_VERSION, GAME_LOG_VERSION, PBP_VERSION, PERSONNEL_SOURCE, RATINGS_SOURCE, SNAPS_VERSION, type PersonnelSourceConfig, type RatingsSourceConfig } from '../src/model/config.ts';
-import { buildModel } from '../src/model/index.ts';
-import { matchLinemen } from '../src/model/line.ts';
-import { parseRatings } from '../src/model/ratings.ts';
-import { assertPersonnelAllowed } from '../src/model/personnel.ts';
-import type { Game, ModelInputs, ModelOutput, PersonnelCounts, SourceStatus } from '../src/model/types.ts';
+import { DEPTH_VERSION, GAME_LOG_VERSION, PBP_VERSION, PERSONNEL_SOURCE, RATINGS_SOURCE, SNAPS_VERSION, type PersonnelSourceConfig, type RatingsSourceConfig } from '../src/package/model/config.ts';
+import { buildModel } from '../src/package/model/index.ts';
+import { validateInputs } from '../src/package/contract.ts';
+import { BALDWIN_DRAFT_VALUE, NFL_LEAGUE } from '../src/sources/nflverse/index.ts';
+import { matchLinemen } from '../src/package/model/line.ts';
+import { parseRatings } from '../src/package/model/ratings.ts';
+import { assertPersonnelAllowed } from '../src/package/model/personnel.ts';
+import type { Game, ModelInputs, ModelOutput, PersonnelCounts, SourceStatus } from '../src/package/model/types.ts';
 import { extract, type Extracted, type PbpData } from './extract.ts';
 import { rawFileName, seasonFor, SOURCES, sourceUrl, type SourceDef, type SourceId } from './sources.ts';
 
@@ -227,6 +229,8 @@ export async function refresh(opts: RefreshOptions): Promise<RefreshResult> {
   }
   const inputs: ModelInputs = {
     season,
+    league: NFL_LEAGUE,
+    draftValue: BALDWIN_DRAFT_VALUE,
     games: schedule,
     teamGames: pbp.teamGames,
     playerGames: pbp.playerGames,
@@ -256,6 +260,9 @@ export async function refresh(opts: RefreshOptions): Promise<RefreshResult> {
   const dataAsOf = [...used.values()].map((s) => s.lastModified ?? '').filter((d) => d && d <= opts.today).sort().pop() ?? opts.today;
   const linemen = matchLinemen(inputs);
   log(`linemen matched to snap counts: ${linemen.ids.size}; no confident match (mostly linemen with no snaps yet): ${linemen.unmatched.length}${linemen.unmatched.length ? ` (${linemen.unmatched.slice(0, 20).join(', ')}${linemen.unmatched.length > 20 ? ', ...' : ''})` : ''}`);
+  // the adapter's output must meet the package's input contract (src/package/contract.ts)
+  const problems = validateInputs(inputs);
+  if (problems.length) throw new Error(`nflverse adapter output doesn't match the contract:\n- ${problems.slice(0, 40).join('\n- ')}`);
   const output = buildModel(inputs, { sources: statuses, dataAsOf, ratingsCfg, personnelCfg });
   const abs = join(opts.root, OUTPUT_FILE);
   mkdirSync(dirname(abs), { recursive: true });

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_LOG, VALUE, type LineupRules } from '../src/model/config.ts';
-import { bestLineups, capHits, fantasyValues, frontOffices, lastFullWeek, playerValues, quantile, rosterCandidates } from '../src/model/value.ts';
-import type { ModelInputs, PlayerProfile, PlayerResult } from '../src/model/types.ts';
+import { NFL_LEAGUE } from '../src/sources/nflverse/league.ts';
+import { GAME_LOG, VALUE, type LineupRules } from '../src/package/model/config.ts';
+import { bestLineups, capHits, fantasyValues, frontOffices, lastFullWeek, playerValues, quantile, rosterCandidates } from '../src/package/model/value.ts';
+import type { ModelInputs, PlayerProfile, PlayerResult } from '../src/package/model/types.ts';
 
 const empty: ModelInputs = {
-  season: 2026, games: [], teamGames: [], playerGames: [], pfrPass: [], pfrRush: [], pfrRec: [], pfrDef: [], snaps: [],
+  season: 2026, league: NFL_LEAGUE, games: [], teamGames: [], playerGames: [], pfrPass: [], pfrRush: [], pfrRec: [], pfrDef: [], snaps: [],
   ngsPassing: [], ngsReceiving: [], ngsRushing: [], roster: [], contracts: [], playerWeeks: [],
 };
 const ppr = GAME_LOG.columns.SKILL.findIndex((c) => c.label === 'PPR');

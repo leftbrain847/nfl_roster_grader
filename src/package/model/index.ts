@@ -1,13 +1,13 @@
-/** The whole model: inputs (compact nflverse data) -> what the page shows. Pure: no clock, no I/O, no randomness
- * beyond the seeded playoff sim. */
-import { BUY, DIVISIONS, PERSONNEL_SOURCE, RATINGS_SOURCE, type PersonnelSourceConfig, TEAM_NAMES, UNIT_KEYS, UNITS, type RankingMode, type RatingsSourceConfig, type UnitKey } from './config.ts';
+/** The whole model: inputs (the contract's tables, from any source) -> what the views show. Pure: no clock, no I/O,
+ * no randomness beyond the seeded playoff sim. */
+import { BUY, PERSONNEL_SOURCE, RATINGS_SOURCE, TRADE_COST, type PersonnelSourceConfig, UNIT_KEYS, UNITS, type RankingMode, type RatingsSourceConfig, type UnitKey } from './config.ts';
 import { ranks } from './stats.ts';
 import { buyTargets, tradeChips } from './buy.ts';
 import { playerContract } from './contracts.ts';
 import { gradeLines, lineRaw, lineStarters, lineTargets } from './line.ts';
 import { seriesGrades, weakestUnit } from './grades.ts';
 import { seasonState } from './odds.ts';
-import { divisionOf, recordText, scheduleLeft } from './playoffs.ts';
+import { divisionOf, leagueTeams, recordText, scheduleLeft } from './playoffs.ts';
 import { rankPlayers } from './players.ts';
 import { buildProfiles } from './profiles.ts';
 import { buildMoves } from './moves.ts';
@@ -36,8 +36,10 @@ export interface BuildOptions {
 export function buildModel(inp: ModelInputs, opts: BuildOptions): ModelOutput {
   const ratingsCfg = opts.ratingsCfg ?? RATINGS_SOURCE;
   assertRatingsAllowed(ratingsCfg);
-  const teams = Object.values(DIVISIONS).flat().filter((t) => inp.games.some((g) => g.home === t || g.away === t)).sort();
-  const season = seasonState(inp.games, inp.teamGames, teams);
+  const league = inp.league;
+  const teams = leagueTeams(league).filter((t) => inp.games.some((g) => g.home === t || g.away === t)).sort();
+  const season = seasonState(inp.games, inp.teamGames, teams, league);
+  const tradeCost = { ...TRADE_COST, payWeeks: league.calendar.payWeeks };
   const { grades, recs, strength, odds } = season;
   const sched = scheduleLeft(inp.games, strength);
 
@@ -45,7 +47,7 @@ export function buildModel(inp: ModelInputs, opts: BuildOptions): ModelOutput {
   for (const t of teams) played[t] = recs[t]?.games ?? 0;
   const playedWeeks = inp.games.filter((g) => g.homeScore !== null).map((g) => g.week);
   const throughWeek = playedWeeks.length ? Math.max(...playedWeeks) : 0;
-  const players = rankPlayers(inp, { teamGames: played, weeksPlayed: throughWeek, ratings: ratingsCfg.enabled ? inp.ratings : undefined, ratingsCfg });
+  const players = rankPlayers(inp, { teamGames: played, weeksPlayed: throughWeek, tradeCost, ratings: ratingsCfg.enabled ? inp.ratings : undefined, ratingsCfg });
 
   // offensive line (team level) and the halves of each unit, for choosing what a buyer needs
   const raw = lineRaw(inp);
@@ -81,12 +83,12 @@ export function buildModel(inp: ModelInputs, opts: BuildOptions): ModelOutput {
       weakestRank: units[weakest].rank,
       ...halves(t, weakest),
     });
-    const division = divisionOf(t) ?? '';
+    const where = divisionOf(t, league);
     return {
       team: t,
-      name: TEAM_NAMES[t] ?? t,
-      conference: division.split(' ')[0] ?? '',
-      division,
+      name: league.teams[t]?.name ?? t,
+      conference: where?.conference ?? '',
+      division: where?.division ?? '',
       wins: r.wins,
       losses: r.losses,
       ties: r.ties,
@@ -109,7 +111,7 @@ export function buildModel(inp: ModelInputs, opts: BuildOptions): ModelOutput {
     };
   });
   const starters = lineStarters(inp);
-  const contracts = new Map(inp.contracts.map((c) => [c.gsis, playerContract(c, throughWeek)]));
+  const contracts = new Map(inp.contracts.map((c) => [c.gsis, playerContract(c, throughWeek, tradeCost)]));
   const sellers = new Set(results.filter((t) => BUY.fromVerdicts.includes(t.verdict)).map((t) => t.team));
   for (const t of results) {
     t.buyTargets = buyTargets(t, results, players);
@@ -117,12 +119,12 @@ export function buildModel(inp: ModelInputs, opts: BuildOptions): ModelOutput {
     if (t.verdict === 'buy' && t.need?.line) t.lineTargets = lineTargets(t.need.line, t.team, sellers, starters, lines, contracts, BUY.statuses);
   }
 
-  const profiles = buildProfiles(inp, throughWeek);
+  const profiles = buildProfiles(inp, throughWeek, undefined, tradeCost);
   const statuses = playerStatuses(inp.injuries ?? [], inp.roster);
   for (const p of profiles) p.status = statuses(p.id, p.team);
   const value = buildValue(inp, profiles, players, teams, played);
   const moves = gradeMoves(buildMoves(inp), {
-    season: inp.season, games: inp.games, teamGames: inp.teamGames, teams, seasonNow: season,
+    season: inp.season, games: inp.games, teamGames: inp.teamGames, teams, league, draftValue: inp.draftValue, seasonNow: season,
     players, values: value.players, contracts: inp.contracts,
   });
   const week = currentWeek(inp.games);
@@ -139,6 +141,7 @@ export function buildModel(inp: ModelInputs, opts: BuildOptions): ModelOutput {
     schemaVersion: 1,
     sample: opts.sample ?? false,
     season: inp.season,
+    payWeeks: league.calendar.payWeeks,
     throughWeek,
     dataAsOf: opts.dataAsOf,
     teams: results,

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MOVE_GRADE, type UnitKey } from '../src/model/config.ts';
-import { combine, costScore, gradeMoves, wordFor, type MoveGradeInputs } from '../src/model/moveGrades.ts';
-import type { UnitGrades } from '../src/model/grades.ts';
-import type { Contract, Game, Move, PlayerResult, PlayerValue, TeamGame, UnitResult } from '../src/model/types.ts';
+import { BALDWIN_DRAFT_VALUE, NFL_LEAGUE } from '../src/sources/nflverse/index.ts';
+import { MOVE_GRADE, type UnitKey } from '../src/package/model/config.ts';
+import { combine, costScore, gradeMoves, wordFor, type MoveGradeInputs } from '../src/package/model/moveGrades.ts';
+import type { UnitGrades } from '../src/package/model/grades.ts';
+import type { Contract, Game, Move, PlayerResult, PlayerValue, TeamGame, UnitResult } from '../src/package/model/types.ts';
 
 const unit = (grade: number, rank: number): UnitResult => ({ adjusted: 0, raw: 0, plays: 100, grade, rank });
 const units = (passD: number, rank: number): Record<UnitKey, UnitResult> => ({
@@ -17,7 +18,7 @@ const contract = (gsis: string, caps: number[]): Contract => ({
 const move = (over: Partial<Move>): Move => ({ date: '2026-11-08', when: 'Week 10', kind: 'moved', id: 'p1', name: 'P One', pos: 'DE', group: 'DL', team: 'JAX', from: 'PHI', detail: '', ...over });
 
 const base: MoveGradeInputs = {
-  season: 2026, games: [], teamGames: [], teams: ['JAX', 'PHI'],
+  season: 2026, league: NFL_LEAGUE, draftValue: BALDWIN_DRAFT_VALUE, games: [], teamGames: [], teams: ['JAX', 'PHI'],
   // JAX: contender with a weak pass D; PHI: out of the race with a strong one
   seasonNow: { grades: { units: { JAX: units(10, 30), PHI: units(90, 2) } } as unknown as UnitGrades, odds: { JAX: 0.9, PHI: 0.1 } },
   players: [player('p1', 90), player('p2', 20)],

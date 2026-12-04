@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FANTASY_ALLOWED, GAME_LOG } from '../src/model/config.ts';
-import { allowedWindow, currentWeek, fantasyAllowed, pointsCells } from '../src/model/fantasyAllowed.ts';
-import type { Game, PlayerWeek } from '../src/model/types.ts';
+import { FANTASY_ALLOWED, GAME_LOG } from '../src/package/model/config.ts';
+import { allowedWindow, currentWeek, fantasyAllowed, pointsCells } from '../src/package/model/fantasyAllowed.ts';
+import type { Game, PlayerWeek } from '../src/package/model/types.ts';
 
 const pprQB = GAME_LOG.columns.QB.findIndex((c) => c.label === 'PPR');
 const pprSK = GAME_LOG.columns.SKILL.findIndex((c) => c.label === 'PPR');

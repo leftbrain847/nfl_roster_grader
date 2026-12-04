@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../pipeline/csv.ts';
 import { extractInjuries } from '../pipeline/extract.ts';
-import { playerStatuses, practiceReport } from '../src/model/practice.ts';
-import type { RosterPlayer } from '../src/model/types.ts';
+import { playerStatuses, practiceReport } from '../src/package/model/practice.ts';
+import type { RosterPlayer } from '../src/package/model/types.ts';
 
 const HEAD = 'season,season_type,game_type,team,week,gsis_id,position,full_name,first_name,last_name,report_primary_injury,report_secondary_injury,report_status,practice_primary_injury,practice_secondary_injury,practice_status';
 const row = (team: string, week: number, id: string, name: string, report: string, practice: string, injury = 'Knee', season = 2026, type = 'REG'): string =>

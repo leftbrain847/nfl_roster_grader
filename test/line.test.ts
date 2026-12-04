@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { LINE_TARGETS, TRADE_COST } from '../src/model/config.ts';
-import { playerContract } from '../src/model/contracts.ts';
-import { gradeLine, lineRaw, lineStarters, lineTargets, matchLinemen, normName } from '../src/model/line.ts';
-import type { ModelInputs, RosterPlayer } from '../src/model/types.ts';
+import { NFL_LEAGUE } from '../src/sources/nflverse/league.ts';
+import { LINE_TARGETS, TRADE_COST } from '../src/package/model/config.ts';
+import { playerContract } from '../src/package/model/contracts.ts';
+import { gradeLine, lineRaw, lineStarters, lineTargets, matchLinemen, normName } from '../src/package/model/line.ts';
+import type { ModelInputs, RosterPlayer } from '../src/package/model/types.ts';
 
 const empty: ModelInputs = {
-  season: 2026, games: [], teamGames: [], playerGames: [], pfrPass: [], pfrRush: [], pfrRec: [], pfrDef: [], snaps: [],
+  season: 2026, league: NFL_LEAGUE, games: [], teamGames: [], playerGames: [], pfrPass: [], pfrRush: [], pfrRec: [], pfrDef: [], snaps: [],
   ngsPassing: [], ngsReceiving: [], ngsRushing: [], roster: [], contracts: [], playerWeeks: [],
 };
 const ol = (gsis: string, team: string, pfr: string, depth = 'T', status = 'ACT'): RosterPlayer => ({ gsis, pfr, name: gsis, team, depth, week: 9, status });

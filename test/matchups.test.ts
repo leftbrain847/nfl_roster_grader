@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MATCHUP } from '../src/model/config.ts';
-import { buildMatchups, clash, edgeWord, matchupPlayers, playerEdgeWord } from '../src/model/matchups.ts';
-import type { Game, Matchup, PlayerResult, TeamResult } from '../src/model/types.ts';
+import { MATCHUP } from '../src/package/model/config.ts';
+import { buildMatchups, clash, edgeWord, matchupPlayers, playerEdgeWord } from '../src/package/model/matchups.ts';
+import type { Game, Matchup, PlayerResult, TeamResult } from '../src/package/model/types.ts';
 
 const unit = (grade: number, rank: number) => ({ adjusted: 0, raw: 0, plays: 100, grade, rank });
 const team = (code: string, po: number, ro: number, pd: number, rd: number): TeamResult => ({

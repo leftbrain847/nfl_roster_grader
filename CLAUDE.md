@@ -13,7 +13,9 @@ An app built on app_builder. The platform rules live in `platform/SPEC.md`: read
 | Path | What | Who edits it |
 | --- | --- | --- |
 | `src/app.ts` | the app's rules: the `GameModule` | you |
-| `src/client/` | the UI (`main.ts`, `ui.ts`, `styles.css`) | you |
+| `src/package/` | the vendorable package: model, input contract (`contract.ts`), views (`mountNflData`), scoped `styles.css`; imports nothing outside itself (`test/package.test.ts`) | you |
+| `src/sources/nflverse/` | the nflverse adapter's league structure, wording and draft value table (Baldwin, CC BY-NC: never inside `src/package/`) | you |
+| `src/client/` | the page entry (`main.ts` mounts the package; `page.css` is the background) | you |
 | `test/` | vitest; every rule gets a test | you |
 | `app.config.json` | id, title, mode, targets, host overrides, sprint settings | you |
 | `project.yml` | theme, tags, what, next, active: read nightly by the index | you |
@@ -43,8 +45,9 @@ An app built on app_builder. The platform rules live in `platform/SPEC.md`: read
 
 ## App-specific notes
 
-- **What it is:** a read-only page. `src/app.ts` is a stub GameModule (the friends Worker needs one); the model is `src/model/` (pure, no clock, no I/O), the refresh pipeline is `pipeline/`, the page is `src/client/main.ts`.
-- **Every weight, threshold and label is in `src/model/config.ts`.** No numbers in logic files.
+- **What it is:** a read-only page. `src/app.ts` is a stub GameModule (the friends Worker needs one); the model is `src/package/model/` (pure, no clock, no I/O), the refresh pipeline is `pipeline/`, the views are `src/package/views/` (a component: `mountNflData(root, data, host)`), mounted by the page entry `src/client/main.ts`.
+- **The package is source-agnostic** (`src/package/`, `PACKAGE_VERSION`): the league structure, the draft value table and every word about where data came from are inputs (`ModelInputs.league`, `ModelInputs.draftValue`, `SourceLabels`). NFL- or nflverse-specific things go in `src/sources/nflverse/` or `pipeline/`. Bump `PACKAGE_VERSION` when the contract or the views' API changes.
+- **Every weight, threshold and label is in `src/package/model/config.ts`.** No numbers in logic files.
 - **Data:** `data/` (the last good copy of each nflverse source plus `data/roster_grader.json`) and `web/roster_grader.html` are written ONLY by `.github/workflows/refresh-data.yml`. Never include them in a PR. Locally, `npm run refresh` writes them; leave them uncommitted.
 - **Builds without data** (CI, fresh clone) use `test/fixtures/sample-output.json` and show a "sample data" banner. After changing the model or the fixtures, run `npm run sample` (a test checks it is current).
 - **The page makes no network calls.** Everything is baked in at build time; `pipeline/build-web.ts` fails on network code.

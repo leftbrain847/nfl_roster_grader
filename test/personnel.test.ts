@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../pipeline/csv.ts';
 import { extractParticipation, grouping } from '../pipeline/extract.ts';
-import { PERSONNEL } from '../src/model/config.ts';
-import { estimateRates, exactPersonnel, personnelEstimate } from '../src/model/personnel.ts';
-import type { Game, SnapRow } from '../src/model/types.ts';
+import { PERSONNEL } from '../src/package/model/config.ts';
+import { estimateRates, exactPersonnel, personnelEstimate } from '../src/package/model/personnel.ts';
+import type { Game, SnapRow } from '../src/package/model/types.ts';
 
 const game: Game = { id: '2026_03_AAA_BBB', week: 3, gameday: '2026-09-27', home: 'BBB', away: 'AAA', homeScore: 20, awayScore: 17, neutral: false };
 
