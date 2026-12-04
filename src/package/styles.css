@@ -114,7 +114,8 @@
 .nfl-data .top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 16px; }
 .nfl-data .brand { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .nfl-data .asof { color: var(--muted); font-size: 13px; }
-.nfl-data .tabs { display: flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+/* flex and min-width are set here so a host's own .tabs rule (a game's flex: 0 0 auto, say) can't stop the bar shrinking. */
+.nfl-data .tabs { display: flex; flex: 0 1 auto; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
 .nfl-data .tab { border: 0; background: none; padding: 6px 16px; border-radius: 999px; min-height: 36px; font-weight: 600; color: var(--muted); }
 .nfl-data .tab.on { background: var(--accent); color: var(--accent-ink); }
 .nfl-data .banner { background: var(--pat-bg); color: var(--pat); border-radius: var(--radius); padding: 8px 12px; font-size: 13px; font-weight: 600; }
