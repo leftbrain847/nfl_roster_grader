@@ -348,3 +348,6 @@
 .nfl-data .proj .pj-f { display: block; font-size: 11px; color: var(--muted); }
 .nfl-data .proj .pj-f.up { color: var(--buy); }
 .nfl-data .proj .pj-f.down { color: var(--sell); }
+.nfl-data .blurb { background: var(--surface); border-radius: var(--radius); padding: 10px 12px; margin: 8px 0; }
+.nfl-data .blurb p { margin: 0 0 6px; }
+.nfl-data .blurb p:last-child { margin-bottom: 0; }

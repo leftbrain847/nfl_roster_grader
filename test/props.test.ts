@@ -51,10 +51,37 @@ describe('projected stat lines', () => {
     expect(td.factor).toBeLessThan(3);
   });
 
-  it('columns follow the config for the position; other positions get no line', () => {
+  it('columns follow the config for the position; no line without his games', () => {
     expect(projectLine(wr, 'XXX', ctx)!.stats.map((s) => s.title)).toEqual(STAT_PROJECTION.columns.WR);
-    expect(projectLine({ id: 'W', group: 'CB' } as PlayerResult, 'XXX', ctx)).toBeNull();
+    expect(projectLine({ id: 'NOBODY', group: 'CB' } as PlayerResult, 'XXX', ctx)).toBeNull();
     expect(GAME_LOG.columns.SKILL.some((c) => c.title === 'Receiving yards')).toBe(true);
+  });
+
+  // DEF columns: Tkl, TFL, Sck, QBH, Int, PD, FF
+  const def = (p: string, pos: string, t: string, opp: string, g: string, sck: number): PlayerWeek =>
+    ({ p, name: p, pos, kind: 'DEF', t, opp, g, wk: 1, v: [4, 0, sck, 1, 0, 0, 0] });
+  const dWeeks: PlayerWeek[] = [
+    def('E', 'LB', 'DDD', 'AAA', 'h1', 1), def('E', 'LB', 'DDD', 'BBB', 'h2', 0),
+    // offense SAC gives up sacks to edge rushers; QUI doesn't
+    def('x1', 'DE', 'EEE', 'SAC', 'h3', 3), def('x2', 'DE', 'FFF', 'SAC', 'h4', 3),
+    def('x3', 'DE', 'GGG', 'QUI', 'h5', 0), def('x4', 'DE', 'HHH', 'QUI', 'h6', 0),
+    // a linebacker against SAC: his sacks count for linebackers, not edge rushers
+    def('L', 'LB', 'III', 'SAC', 'h3', 2),
+  ];
+  const edge = { id: 'E', group: 'EDGE' } as PlayerResult;
+  const sacks = (line: ReturnType<typeof projectLine>) => line?.stats.find((s) => s.title === 'Sacks');
+
+  it('defenders: per-game stats x what the offense gives up to his position group', () => {
+    // E is listed LB on the weekly file but ranked as an edge rusher: his ranked group decides his bucket
+    const c = propContext(dWeeks, new Map([['E', 'EDGE'], ['L', 'LB']]));
+    const vsSac = sacks(projectLine(edge, 'SAC', c))!;
+    const vsQui = sacks(projectLine(edge, 'QUI', c))!;
+    expect(vsSac.avg).toBe(0.5);
+    expect(vsSac.factor).toBeGreaterThan(1);
+    expect(vsQui.factor).toBeLessThan(1);
+    // the linebacker's 2 sacks against SAC stay out of what SAC gives up to edge rushers
+    expect(c.allowed.get('SAC|EDGE|DEF')?.sums[2]).toBe(6);
+    expect(c.allowed.get('SAC|LB|DEF')?.sums[2]).toBe(2);
   });
 
   it('a defense with no data leaves his average as is', () => {

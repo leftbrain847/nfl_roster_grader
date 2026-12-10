@@ -138,7 +138,7 @@ export function buildModel(inp: ModelInputs, opts: BuildOptions): ModelOutput {
   };
   const matchups = buildMatchups(inp.games, week, { ...parts, teams: results });
   const sackCtx = sackContext(inp, parts.practice);
-  const propCtx = propContext(inp.playerWeeks);
+  const propCtx = propContext(inp.playerWeeks, new Map(players.map((p) => [p.id, p.group])));
   const thisWeek = { week, ...parts, matchups, matchupPlayers: matchupPlayers(matchups, players, results, parts.practice, MATCHUP, (p, opp) => projectSacks(p, opp, sackCtx), (p, opp) => projectLine(p, opp, propCtx)) };
   const modes: RankingMode[] = ratingsCfg.enabled && inp.ratings ? ['production', 'ratings', 'composite'] : ['production'];
   return {

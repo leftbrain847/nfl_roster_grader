@@ -1092,8 +1092,10 @@ export const SACK_PROJECTION: SackProjectionConfig = {
 };
 
 /**
- * Projected stat lines for QBs, backs, receivers and tight ends this week (props.ts), the same idea as projected
- * sacks: his per-game average x what this defense allows to his position per game, against the league's. The defense's
+ * Projected stat lines for every position this week (props.ts): his per-game average x what this week's opponent
+ * gives up per game to his position group, against the league's. For an offensive player that's what the defense
+ * allows (receivers' yards against it); for a defender, what the offense gives up to defenders at his position
+ * (sacks, tackles, interceptions by edge rushers against it). Pass rushers also keep projected sacks (SACK_PROJECTION). The defense's
  * factor is shrunk toward 1 as if it had `priorGames` extra league-average games, or as many as it takes to hold
  * `priorEvents` league-average events if that's more (touchdowns and interceptions are rare: a few would swing them).
  * Columns by position, by game-log column title (GAME_LOG); the first is the default sort. Per-game averages count
@@ -1101,6 +1103,7 @@ export const SACK_PROJECTION: SackProjectionConfig = {
  */
 export interface StatProjectionConfig {
   columns: Partial<Record<PositionGroup, string[]>>;
+  extraPositions: Record<string, PositionGroup>;
   priorGames: number;
   priorEvents: number;
   decimals: number;
@@ -1113,7 +1116,14 @@ export const STAT_PROJECTION: StatProjectionConfig = {
     RB: ['Rushing yards', 'Carries', 'Rushing touchdowns', 'Receptions', 'Receiving yards', 'Targets', 'Receiving touchdowns'],
     WR: ['Receiving yards', 'Receptions', 'Targets', 'Receiving touchdowns', 'Rushing yards'],
     TE: ['Receiving yards', 'Receptions', 'Targets', 'Receiving touchdowns'],
+    EDGE: ['Sacks', 'Quarterback hits', 'Tackles for loss', 'Tackles, solo and assisted', 'Forced fumbles'],
+    IDL: ['Sacks', 'Quarterback hits', 'Tackles for loss', 'Tackles, solo and assisted', 'Forced fumbles'],
+    LB: ['Tackles, solo and assisted', 'Tackles for loss', 'Sacks', 'Passes defended', 'Interceptions'],
+    CB: ['Tackles, solo and assisted', 'Passes defended', 'Interceptions', 'Forced fumbles'],
+    S: ['Tackles, solo and assisted', 'Passes defended', 'Interceptions', 'Tackles for loss'],
   },
+  /** Weekly position labels the depth chart map lacks, for defenders who aren't ranked (a ranked one uses his group). */
+  extraPositions: { DB: 'CB', DL: 'IDL' },
   priorGames: 4,
   priorEvents: 8,
   decimals: 1,
