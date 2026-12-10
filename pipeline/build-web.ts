@@ -7,7 +7,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const WEB_FILE = 'web/roster_grader.html';
-const TITLE = 'Roster Grader';
+const TITLE = 'NFL Data';
 const DESCRIPTION = 'Every NFL team graded on four units with a buy, sell or stand pat call at the trade deadline, from nflverse data.';
 const NETWORK = ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'EventSource', 'WebSocket', '/api/'];
 
