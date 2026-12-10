@@ -444,6 +444,8 @@ export interface LogColumn {
   /** Spoken name, for the column's tooltip and screen readers. */
   title: string;
   decimals: number;
+  /** A stable name for a column other views read (the Players table finds PPR by it). */
+  key?: 'ppr';
 }
 
 export interface GameLogConfig {
@@ -470,7 +472,7 @@ export const GAME_LOG: GameLogConfig = {
       { label: 'RuYd', title: 'Rushing yards', decimals: 0 },
       { label: 'RuTD', title: 'Rushing touchdowns', decimals: 0 },
       { label: 'EPA', title: 'Expected points added, passing plus rushing', decimals: 1 },
-      { label: 'PPR', title: 'Fantasy points (PPR scoring)', decimals: 1 },
+      { label: 'PPR', title: 'Fantasy points (PPR scoring)', decimals: 1, key: 'ppr' },
     ],
     SKILL: [
       { label: 'Car', title: 'Carries', decimals: 0 },
@@ -481,7 +483,7 @@ export const GAME_LOG: GameLogConfig = {
       { label: 'ReYd', title: 'Receiving yards', decimals: 0 },
       { label: 'ReTD', title: 'Receiving touchdowns', decimals: 0 },
       { label: 'EPA', title: 'Expected points added, rushing plus receiving', decimals: 1 },
-      { label: 'PPR', title: 'Fantasy points (PPR scoring)', decimals: 1 },
+      { label: 'PPR', title: 'Fantasy points (PPR scoring)', decimals: 1, key: 'ppr' },
     ],
     DEF: [
       { label: 'Tkl', title: 'Tackles, solo and assisted', decimals: 0 },

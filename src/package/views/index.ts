@@ -58,7 +58,7 @@ const state = {
   desc: true,
   filter: 'all' as Verdict | 'all',
   group: 'QB' as PositionGroup | 'OL',
-  /** Production tab: one team's players, or every team's. */
+  /** Players screen: one team's players, or every team's. */
   prodTeam: 'all',
   mode: 'production' as RankingMode,
   team: null as string | null,
@@ -109,7 +109,7 @@ for (const t of data.teams) {
   t.line ??= { passPro: null, runBlock: null };
   t.lineTargets ??= [];
 }
-// a data file from before the Value tab (or before part of it) still loads
+// a data file from before the Money screen's values (or part of them) still loads
 data.value = Object.assign({ players: [], rosters: [], fantasy: [], lineups: [], frontOffices: [] }, data.value as Partial<typeof data.value> | undefined);
 const VERDICT_ORDER: Record<Verdict, number> = { buy: 0, 'stand pat': 1, sell: 2 };
 const pct = (x: number): string => {
@@ -572,7 +572,7 @@ function weekMatchup(id: string): HTMLElement | null {
     ]),
     m.sacks ? el('p', { className: 'p-contract', text: `Projected sacks ${m.sacks.proj.toFixed(2)}` }) : null,
     m.sacks ? sackLine(m.sacks) : null,
-    el('button', { className: 'more', text: 'All matchups at his position', onClick: () => { state.view = 'week'; state.weekView = 'matchups'; state.mView = 'players'; state.mGroup = m.group; state.mGame = 'all'; closePlayer(); } }),
+    el('button', { className: 'more', text: 'All matchups at his position', onClick: () => { state.view = 'week'; state.weekView = 'matchups'; state.mView = 'players'; state.mGroup = m.group; state.mGame = 'all'; state.team = null; closePlayer(); } }),
   ]);
 }
 
@@ -782,7 +782,7 @@ function playersView(): HTMLElement {
     className: `chip${state.group === g ? ' on' : ''}`,
     text: g,
     attrs: { 'aria-pressed': String(state.group === g) },
-    onClick: () => { state.group = g; draw(); },
+    onClick: () => { state.group = g; state.tSort = ''; draw(); },
   }));
   const modes = data.rankingModes.length > 1
     ? el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Ranking' } }, data.rankingModes.map((m) => el('button', {
@@ -836,7 +836,7 @@ function playersView(): HTMLElement {
 
 // ------------------------------------------------------------------ players table
 
-const pprCol = (kind: PlayerProfile['kind']): number => GAME_LOG.columns[kind].findIndex((c) => c.label === PLAYER_TABLE.columns.ppr.label);
+const pprCol = (kind: PlayerProfile['kind']): number => GAME_LOG.columns[kind].findIndex((c) => c.key === 'ppr');
 const valueById = new Map(data.value.players.map((v) => [v.id, v]));
 
 interface TableRow { p: PlayerResult; cells: Map<string, number | null> }
@@ -895,7 +895,7 @@ function playerLink(id: string, name: string, key: string): HTMLElement {
 /** A team code that opens its page. */
 function teamLink(team: string, key: string, text = team): HTMLElement {
   return teams.has(team)
-    ? el('button', { className: 'link', text, attrs: { 'data-tl': key, 'data-team-open': team }, onClick: (e) => { e.stopPropagation(); openTeam(team); } })
+    ? el('button', { className: 'link', text, attrs: { 'data-tl': key, 'data-team-open': team }, onClick: (e) => { e.stopPropagation(); state.player = null; state.comparing = false; openTeam(team); } })
     : el('span', { text });
 }
 
@@ -912,9 +912,10 @@ function playerTable(group: PositionGroup, atPosition: PlayerResult[]): HTMLElem
     .sort((a, b) => (b.cells.get('pprPerGame') as number) - (a.cells.get('pprPerGame') as number))
     .forEach((r, i) => r.cells.set('pprRank', i + 1));
   const rows = all.filter((r) => state.prodTeam === 'all' || r.p.team === state.prodTeam);
-  const sortKey = state.tSort && cols.some((c) => c.key === state.tSort) ? state.tSort : set.sort === 'stats' ? cols[0]?.key ?? 'score' : set.sort;
+  const applied = !!state.tSort && cols.some((c) => c.key === state.tSort);
+  const sortKey = applied ? state.tSort : set.sort === 'stats' ? cols[0]?.key ?? 'score' : set.sort;
   const sortCol = cols.find((c) => c.key === sortKey);
-  const desc = state.tSort ? state.tDesc : !(sortCol?.lowerIsBetter ?? false);
+  const desc = applied ? state.tDesc : !(sortCol?.lowerIsBetter ?? false);
   rows.sort((a, b) => {
     const x = a.cells.get(sortKey) ?? null;
     const y = b.cells.get(sortKey) ?? null;
@@ -974,7 +975,7 @@ function productionView(): HTMLElement {
   const spots = Object.entries(R.lineup.slots).map(([p, n]) => `${n} ${p}`).join(', ');
   return el('div', { className: 'rankings' }, [
     el('h2', { className: 'pos-title', text: 'Production per cap dollar' }),
-    el('p', { className: 'fine', text: 'Every ranked player with a known cap hit, by what his production is worth minus what he costs. Production is the 0-100 score from the Production tab. It is worth the cap hit found at the same percentile of pay at his position: the 90th-percentile producer is worth what the 90th-percentile-paid player costs. Tap a player.' }),
+    el('p', { className: 'fine', text: 'Every ranked player with a known cap hit, by what his production is worth minus what he costs. Production is the 0-100 score from the Players screen. It is worth the cap hit found at the same percentile of pay at his position: the 90th-percentile producer is worth what the 90th-percentile-paid player costs. Tap a player.' }),
     el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Position' } }, ['All', ...POSITION_GROUPS].map((g) => chip(g, state.valuePos === g, () => { state.valuePos = g; draw(); }))),
     el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Order' } }, [
       chip('Best value', state.valueOrder === 'best', () => { state.valueOrder = 'best'; draw(); }),
@@ -1079,7 +1080,7 @@ function officesView(): HTMLElement {
   const list = data.value.frontOffices;
   return el('div', { className: 'rankings' }, [
     el('h2', { className: 'pos-title', text: 'Cap value by team' }),
-    el('p', { className: 'fine', text: 'Which teams get the most production for their cap dollars: each ranked player\'s surplus (what his production is worth minus his cap hit, as on the Value tab) added up by team. Grade 50 = league average. Tap a team.' }),
+    el('p', { className: 'fine', text: 'Which teams get the most production for their cap dollars: each ranked player\'s surplus (what his production is worth minus his cap hit, as in Production per $) added up by team. Grade 50 = league average. Tap a team.' }),
     list.length ? el('ol', { className: 'players' }, list.map((f) => officeCard(f))) : el('p', { className: 'fine', text: 'No grades yet: this needs contracts with this season\'s cap hits.' }),
     el('p', { className: 'fine', text: 'Left out: offensive linemen and specialists (not ranked individually), players without enough play to rank, and dead money (cap charges for players no longer on the team), which the open data doesn\'t have. A traded player counts for his current team.' }),
   ]);
@@ -1516,7 +1517,7 @@ function matchupPlayersView(): HTMLElement {
     list.length
       ? el('ol', { className: 'players' }, list.map(matchupPlayerRow))
       : el('p', { className: 'fine', text: 'No ranked players at this position in this game.' }),
-    el('p', { className: 'fine', text: `${POSITIONS[state.mGroup].label}s: production score (0-100, as on the Production tab) against ${against}, 0-100 with 50 = average, rank 1st = best. Edge = his score minus that grade (${MATCHUP.playerEdgeWords.map(([n, w]) => `${w} ${n >= 0 ? '+' : ''}${n} or more`).join(', ')}, else ${MATCHUP.playerFallbackWord.toLowerCase()}). Tags: this week's practice and game status.${rushers ? ' Projected sacks = his pressures per game × the opposing line\'s pressure rate allowed against the league\'s × the league\'s sacks per defender pressure × the opposing QB\'s pressure-to-sack against the league\'s (shrunk toward average on few pressures). The check line is the sack rate the offense actually allows; OL tags are its line starters ruled out or on a reserve list (flagged, not in the number).' : ''} Tap a name for the player, a team for its page.` }),
+    el('p', { className: 'fine', text: `${POSITIONS[state.mGroup].label}s: production score (0-100, as on the Players screen) against ${against}, 0-100 with 50 = average, rank 1st = best. Edge = his score minus that grade (${MATCHUP.playerEdgeWords.map(([n, w]) => `${w} ${n >= 0 ? '+' : ''}${n} or more`).join(', ')}, else ${MATCHUP.playerFallbackWord.toLowerCase()}). Tags: this week's practice and game status.${rushers ? ' Projected sacks = his pressures per game × the opposing line\'s pressure rate allowed against the league\'s × the league\'s sacks per defender pressure × the opposing QB\'s pressure-to-sack against the league\'s (shrunk toward average on few pressures). The check line is the sack rate the offense actually allows; OL tags are its line starters ruled out or on a reserve list (flagged, not in the number).' : ''} Tap a name for the player, a team for its page.` }),
   ]);
 }
 
@@ -1589,10 +1590,10 @@ function footer(): HTMLElement {
     el('p', { text: `Unit grades: EPA per play for pass and rush, offense and defense, adjusted for opponents with a ridge regression (each team's effect is shrunk toward average as if it had ${ADJUST.lambdaPlays.pass} extra average plays, so a half season of noise doesn't dominate), garbage time removed. Grade = normal percentile of the adjusted value among the ${data.teams.length} teams.` }),
     el('p', { text: `Series success (toggle on the grade board and team sheets): ${src.seriesSuccess}, 1 when the play's series (a set of downs) earned a first down or a touchdown. A unit's value is the share of its plays in such series, on the same plays as EPA and adjusted for opponents the same way. Calls, odds and needs still use EPA.` }),
     el('p', { text: `Verdict: playoff odds from ${PLAYOFF_SIM.simulations.toLocaleString('en-US')} simulated finishes (team strength blends adjusted EPA with point differential; standings ties broken at random, not by ${src.league} tiebreakers). Odds ${pct(VERDICT.contenderOdds)}+ buy for a unit graded under ${VERDICT.holeGrade}; ${pct(VERDICT.sellerOdds)} or less sell; in between, the schedule left decides.` }),
-    el('p', { text: 'Player scores: percentile within the position of a weighted mix of stat percentiles, among players over a per-game volume minimum. Offensive linemen are graded by team instead (Production, then OL); specialists are not ranked. Open data has no good per-player stat for either.' }),
+    el('p', { text: 'Player scores: percentile within the position of a weighted mix of stat percentiles, among players over a per-game volume minimum. Offensive linemen are graded by team instead (Players, then OL); specialists are not ranked. Open data has no good per-player stat for either.' }),
     el('p', { text: `Offensive line: pass protection = QB pressures (${src.advancedStats}) per dropback; run blocking = rushing yards before contact per carry (${src.advancedStats}). When a buyer's weakest unit is pass O or rush O, it shops for the weaker half: the line, or the pass catchers (EPA per non-sack attempt) or backs (yards after contact per carry).` }),
-    el('p', { text: `Player pages (Production, then search, or "Game log and contract" on a ranked player): one line per game from ${src.gameLogs}, for every quarterback, back, receiver, tight end and defender with a stat this season. Snap% is his share of the team's offense or defense snaps. PPR = fantasy points with a point per catch. Contract years show base salary, cap hit and cash paid.` }),
-    el('p', { text: `Value: cap hit is what a player counts against his team's cap this season (from the contract's yearly rows). Production per $: a ranked player's production score is worth the cap hit at the same percentile of pay at his position; surplus is that worth minus his own cap hit. Cheap producers (often rookie deals) come out best and expensive players who aren't producing worst. Pay is steep at the top of a position, so its highest-paid players only break even by being its very best producers, and a few percentile points there can move worth by many millions. Cap value by team (Front office) adds the surplus up by team; it ignores dead money, linemen, specialists and players without enough play to rank, teams that spend more on ranked players tend to score lower, and a quarterback's surplus can swing a team's total. Fantasy per $ = PPR points per $1M of cap hit. Best rosters and lineups are found exactly, with cap hits rounded up to the nearest $${Math.max(VALUE.fantasy.budgetStepMillions, VALUE.roster.budgetStepMillions)}M; the weekly lineup uses the latest week with every game played.` }),
+    el('p', { text: `Player pages (tap any player name, or search on Players): one line per game from ${src.gameLogs}, for every quarterback, back, receiver, tight end and defender with a stat this season. Snap% is his share of the team's offense or defense snaps. PPR = fantasy points with a point per catch. Contract years show base salary, cap hit and cash paid.` }),
+    el('p', { text: `Value: cap hit is what a player counts against his team's cap this season (from the contract's yearly rows). Production per $: a ranked player's production score is worth the cap hit at the same percentile of pay at his position; surplus is that worth minus his own cap hit. Cheap producers (often rookie deals) come out best and expensive players who aren't producing worst. Pay is steep at the top of a position, so its highest-paid players only break even by being its very best producers, and a few percentile points there can move worth by many millions. Cap value by team (Money) adds the surplus up by team; it ignores dead money, linemen, specialists and players without enough play to rank, teams that spend more on ranked players tend to score lower, and a quarterback's surplus can swing a team's total. Fantasy per $ = PPR points per $1M of cap hit. Best rosters and lineups are found exactly, with cap hits rounded up to the nearest $${Math.max(VALUE.fantasy.budgetStepMillions, VALUE.roster.budgetStepMillions)}M; the weekly lineup uses the latest week with every game played.` }),
     el('p', { text: `Fantasy points allowed (This week): PPR points per game each defense gave up to quarterbacks, backs (fullbacks included), receivers and tight ends, from ${src.weeklyStats}, over the season and the last ${FANTASY_ALLOWED.recentWeeks} weeks played. Adjusted for the offenses faced with the unit grades' ridge regression on game totals (points = average + offense + defense + home), each team shrunk toward average as if it had ${FANTASY_ALLOWED.lambdaGames} extra average games. Rank 1 = allows the most.` }),
     el('p', { text: `Red zone usage (This week): targets and carries from play-by-play with the ball snapped ${RED_ZONE.zones.map((z) => `at or inside the ${z.maxYardline}`).join(' or ')}, by player and week, with each player's share of his team's. A sack or an aborted play is not a target; kneels, spikes and two-point tries are left out.` }),
     el('p', { text: `Depth charts (team sheets): ${src.depthMethod}. The newest snapshot is compared with the newest one from at least ${DEPTH.minDaysBefore} ${DEPTH.minDaysBefore === 1 ? 'day' : 'days'} earlier: New = not on that slot before, Up / Down = moved on it, Off the chart = was on it. Designations are this week's injury report (${src.injuryFile}) or a reserve list on the weekly roster.` }),
