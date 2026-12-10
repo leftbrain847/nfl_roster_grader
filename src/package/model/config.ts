@@ -705,15 +705,25 @@ export const THIS_WEEK: ThisWeekConfig = { label: 'This week' };
  * - week: this week's matchups (player against the unit he faces first), red zone, personnel, practice, points allowed
  * - players: one sortable table per position, with column sets (PLAYER_TABLE)
  * - teams: unit grades and playoff odds, and moves
- * - money: production and fantasy points per cap dollar, cap value by team
+ * - money ("Front office"): production and fantasy points per cap dollar, cap value by team
  */
 export type Screen = 'week' | 'players' | 'teams' | 'money';
 export const SCREENS: { key: Screen; label: string }[] = [
   { key: 'week', label: 'This week' },
   { key: 'players', label: 'Players' },
   { key: 'teams', label: 'Teams' },
-  { key: 'money', label: 'Money' },
+  { key: 'money', label: 'Front office' },
 ];
+/**
+ * Status words beside a player's name, by colour (the contract's own words for practice and game status; any other
+ * word, such as a reserve list, shows red).
+ */
+export const STATUS_MARK = {
+  red: ['Out', 'DNP'],
+  orange: ['Doubtful', 'Questionable', 'Limited'],
+  green: ['Full'],
+};
+
 /** The header's title when the host gives none (NflDataHost.title); no league or source named, the host does that. */
 export const BRAND = { title: 'Football Data' };
 

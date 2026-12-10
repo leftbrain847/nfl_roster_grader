@@ -16,6 +16,7 @@
   --sell: var(--nfl-sell, #b23a2c);
   --sell-bg: var(--nfl-sell-bg, #f8e0dc);
   --pat: var(--nfl-pat, #8a6410);
+  --warn: var(--nfl-warn, #c45500);
   --pat-bg: var(--nfl-pat-bg, #f6ebcf);
   --g1: var(--nfl-g1, #d9534a);
   --g2: var(--nfl-g2, #e9a097);
@@ -52,6 +53,7 @@
     --sell: var(--nfl-sell, #ff9384);
     --sell-bg: var(--nfl-sell-bg, #3d1d19);
     --pat: var(--nfl-pat, #e9c46a);
+    --warn: var(--nfl-warn, #ffad5c);
     --pat-bg: var(--nfl-pat-bg, #3a3015);
     --g1: var(--nfl-g1, #b8433b);
     --g2: var(--nfl-g2, #7a4540);
@@ -77,6 +79,7 @@
   --sell: var(--nfl-sell, #ff9384);
   --sell-bg: var(--nfl-sell-bg, #3d1d19);
   --pat: var(--nfl-pat, #e9c46a);
+  --warn: var(--nfl-warn, #ffad5c);
   --pat-bg: var(--nfl-pat-bg, #3a3015);
   --g1: var(--nfl-g1, #b8433b);
   --g2: var(--nfl-g2, #7a4540);
@@ -332,3 +335,9 @@
 .nfl-data .sk-line { display: flex; flex-direction: column; gap: 2px; flex-basis: 100%; padding: 6px 0 0 calc(1.6em + 10px); border-top: 1px dashed var(--line); }
 .nfl-data .sk-ol { color: var(--sell); font-weight: 600; }
 .nfl-data .sk-proj { background: var(--accent); color: var(--accent-ink); }
+
+/* status beside a name: red out / did not practice, orange limited or questionable, green full */
+.nfl-data .st-mark { display: inline-flex; flex-wrap: wrap; gap: 0 6px; margin-left: 6px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; text-decoration: none; vertical-align: baseline; }
+.nfl-data .st-red { color: var(--sell); }
+.nfl-data .st-orange { color: var(--warn); }
+.nfl-data .st-green { color: var(--buy); }

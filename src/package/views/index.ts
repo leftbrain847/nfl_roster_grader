@@ -10,7 +10,7 @@ import {
   ADJUST, GAME_LOG, MOVES, LINE, LINE_KEYS, LINE_TARGETS, PLAYOFF_SIM, TRADE_COST, POSITION_GROUPS, POSITIONS, STATS, UNIT_KEYS, UNITS, VALUE, VERDICT,
   type LineKey, type MoveKind, type PositionGroup, type RankingMode, type UnitKey, type Verdict,
   TEAM_SCHEDULE, FANTASY_ALLOWED, RED_ZONE, UNIT_METRICS, DEPTH, PERSONNEL, MATCHUP, COMPARE, type FantasyPos,
-  SCREENS, BRAND, PLAYER_TABLE, SACK_PROJECTION, type Screen, type PlayerColumnKey, type StatKey,
+  SCREENS, BRAND, PLAYER_TABLE, SACK_PROJECTION, STATUS_MARK, type Screen, type PlayerColumnKey, type StatKey,
 } from '../model/config.ts';
 import { buildComparison, comparable } from '../model/compare.ts';
 import { ordinal } from '../model/stats.ts';
@@ -283,9 +283,8 @@ function playerCard(p: PlayerResult, opts: { showTeam: boolean; rank?: number })
     }, [
       opts.rank !== undefined ? el('span', { className: 'p-rank num', text: String(opts.rank) }) : null,
       el('span', { className: 'p-main' }, [
-        el('span', { className: 'p-name', text: p.name }),
+        el('span', { className: 'p-name' }, [el('span', { text: p.name }), badges(p.id)]),
         el('span', { className: 'p-meta', text: `${opts.showTeam ? `${p.team} · ` : ''}${p.group} · ${p.volume} · #${p.rank} of ${p.qualifiedAtPosition}` }),
-        badges(p.id),
       ]),
       el('span', { className: `p-score num ${band(s)}`, text: String(Math.round(s)) }),
     ]),
@@ -866,23 +865,21 @@ function tableRow(p: PlayerResult): TableRow {
   return { p, cells };
 }
 
-/** This week's practice line, game designation and reserve list as small tags beside a name. */
-function badges(id: string): HTMLElement | null {
-  const tags = badgeTags(id);
-  return tags?.length ? el('span', { className: 'mp-tags', attrs: { title: 'This week\'s practice and game status' } }, tags) : null;
-}
+/** Colour of a status word: red (Out, DNP, a reserve list), orange (Doubtful, Questionable, Limited), green (Full). */
+const markClass = (x: string): string => (STATUS_MARK.red.includes(x) ? 'st-red' : STATUS_MARK.orange.includes(x) ? 'st-orange' : STATUS_MARK.green.includes(x) ? 'st-green' : 'st-red');
 
-/** The tags alone; null when the data has no status for him (a file from before statuses). */
-function badgeTags(id: string): HTMLElement[] | null {
+/**
+ * This week's status as coloured words right after a name (reserve list, practice, game designation), so it shows
+ * before the player is opened. `game` is a fallback designation for data without player statuses.
+ */
+function badges(id: string, game: string | null = null): HTMLElement | null {
   const st = profiles.get(id)?.status;
-  if (!st) return null;
-  const r = st.report;
-  const current = !!r && r.wk === st.reportWeek;
-  return [
-    st.reserve ? el('span', { className: 'd-tag d-inj', text: st.reserve }) : null,
-    current && r.practice ? el('span', { className: `d-tag ${tagClass(r.practice)}`, text: r.practice }) : null,
-    current && r.game ? el('span', { className: `d-tag ${tagClass(r.game)}`, text: r.game }) : null,
-  ].filter((x): x is HTMLElement => !!x);
+  const r = st?.report;
+  const current = !!st && !!r && r.wk === st.reportWeek;
+  const words = [st?.reserve ?? null, current ? r.practice : null, current ? r.game : st ? null : game].filter((x): x is string => !!x);
+  if (!words.length) return null;
+  return el('span', { className: 'st-mark', attrs: { title: 'This week\'s status: practice, then game designation' } },
+    words.map((w) => el('span', { className: markClass(w), text: w })));
 }
 
 /** A player's name that opens his page (plain text when he has none). */
@@ -947,7 +944,7 @@ function playerTable(group: PositionGroup, atPosition: PlayerResult[]): HTMLElem
       el('tbody', {}, rows.map((r, i) => el('tr', {}, [
         el('th', { className: 'left', attrs: { scope: 'row' } }, [el('div', { className: 'pt-name' }, [
           el('span', { className: 'pt-rank num', text: String(i + 1) }),
-          el('span', { className: 'pt-who' }, [playerLink(r.p.id, r.p.name, `pt-${r.p.id}`), badges(r.p.id)]),
+          el('span', { className: 'pt-who' }, [el('span', {}, [playerLink(r.p.id, r.p.name, `pt-${r.p.id}`), badges(r.p.id)])]),
         ])]),
         el('td', { className: 'left' }, [teamLink(r.p.team, `pt-${r.p.id}-t`)]),
         ...cols.map((c) => cell(r, c)),
@@ -1001,7 +998,7 @@ function productionView(): HTMLElement {
 function valueRow(id: string, key: string, name: string, meta: string, figure: string, lead?: string): HTMLElement {
   const inner = [
     lead !== undefined ? el('span', { className: 'p-rank num', text: lead }) : null,
-    el('span', { className: 'p-main' }, [el('span', { className: 'p-name', text: name }), el('span', { className: 'p-meta', text: meta }), badges(id)]),
+    el('span', { className: 'p-main' }, [el('span', { className: 'p-name' }, [el('span', { text: name }), badges(id)]), el('span', { className: 'p-meta', text: meta })]),
     el('span', { className: 'v-figure num', text: figure }),
   ];
   return el('li', { className: 'player' }, [
@@ -1474,14 +1471,13 @@ function matchupPlayerRow(p: MatchupPlayer, i: number): HTMLElement {
     el('div', { className: `player-head${sk ? ' with-sk' : ''}` }, [
       el('span', { className: 'p-rank num', text: String(i + 1) }),
       el('span', { className: 'p-main' }, [
-        el('span', { className: 'p-name' }, [playerLink(p.id, p.name, key)]),
+        el('span', { className: 'p-name' }, [playerLink(p.id, p.name, key), badges(p.id, p.status)]),
         el('span', { className: 'p-meta' }, [
           teamLink(p.team, `${key}-t`), el('span', { text: ` ${p.group} · #${p.rank} of ${p.qualified} · vs ` }), teamLink(p.opp, `${key}-o`),
           el('span', { text: ` ${p.vs ? `${p.vs.label} ${ordinal(p.vs.rank)}` : '(no grade)'}` }),
         ]),
         el('span', { className: 'mp-tags' }, [
           p.word !== null && p.edge !== null ? el('span', { className: `d-tag ${edgeClass(p.edge, MATCHUP.playerEdgeWords)}`, text: `${p.word} ${p.edge >= 0 ? '+' : ''}${p.edge}` }) : null,
-          ...(badgeTags(p.id) ?? (p.status ? [el('span', { className: `d-tag ${tagClass(p.status)}`, text: p.status })] : [])),
         ]),
       ]),
       el('span', { className: 'mp-scores' }, [
@@ -1593,7 +1589,7 @@ function footer(): HTMLElement {
     el('p', { text: 'Player scores: percentile within the position of a weighted mix of stat percentiles, among players over a per-game volume minimum. Offensive linemen are graded by team instead (Players, then OL); specialists are not ranked. Open data has no good per-player stat for either.' }),
     el('p', { text: `Offensive line: pass protection = QB pressures (${src.advancedStats}) per dropback; run blocking = rushing yards before contact per carry (${src.advancedStats}). When a buyer's weakest unit is pass O or rush O, it shops for the weaker half: the line, or the pass catchers (EPA per non-sack attempt) or backs (yards after contact per carry).` }),
     el('p', { text: `Player pages (tap any player name, or search on Players): one line per game from ${src.gameLogs}, for every quarterback, back, receiver, tight end and defender with a stat this season. Snap% is his share of the team's offense or defense snaps. PPR = fantasy points with a point per catch. Contract years show base salary, cap hit and cash paid.` }),
-    el('p', { text: `Value: cap hit is what a player counts against his team's cap this season (from the contract's yearly rows). Production per $: a ranked player's production score is worth the cap hit at the same percentile of pay at his position; surplus is that worth minus his own cap hit. Cheap producers (often rookie deals) come out best and expensive players who aren't producing worst. Pay is steep at the top of a position, so its highest-paid players only break even by being its very best producers, and a few percentile points there can move worth by many millions. Cap value by team (Money) adds the surplus up by team; it ignores dead money, linemen, specialists and players without enough play to rank, teams that spend more on ranked players tend to score lower, and a quarterback's surplus can swing a team's total. Fantasy per $ = PPR points per $1M of cap hit. Best rosters and lineups are found exactly, with cap hits rounded up to the nearest $${Math.max(VALUE.fantasy.budgetStepMillions, VALUE.roster.budgetStepMillions)}M; the weekly lineup uses the latest week with every game played.` }),
+    el('p', { text: `Value: cap hit is what a player counts against his team's cap this season (from the contract's yearly rows). Production per $: a ranked player's production score is worth the cap hit at the same percentile of pay at his position; surplus is that worth minus his own cap hit. Cheap producers (often rookie deals) come out best and expensive players who aren't producing worst. Pay is steep at the top of a position, so its highest-paid players only break even by being its very best producers, and a few percentile points there can move worth by many millions. Cap value by team (Front office) adds the surplus up by team; it ignores dead money, linemen, specialists and players without enough play to rank, teams that spend more on ranked players tend to score lower, and a quarterback's surplus can swing a team's total. Fantasy per $ = PPR points per $1M of cap hit. Best rosters and lineups are found exactly, with cap hits rounded up to the nearest $${Math.max(VALUE.fantasy.budgetStepMillions, VALUE.roster.budgetStepMillions)}M; the weekly lineup uses the latest week with every game played.` }),
     el('p', { text: `Fantasy points allowed (This week): PPR points per game each defense gave up to quarterbacks, backs (fullbacks included), receivers and tight ends, from ${src.weeklyStats}, over the season and the last ${FANTASY_ALLOWED.recentWeeks} weeks played. Adjusted for the offenses faced with the unit grades' ridge regression on game totals (points = average + offense + defense + home), each team shrunk toward average as if it had ${FANTASY_ALLOWED.lambdaGames} extra average games. Rank 1 = allows the most.` }),
     el('p', { text: `Red zone usage (This week): targets and carries from play-by-play with the ball snapped ${RED_ZONE.zones.map((z) => `at or inside the ${z.maxYardline}`).join(' or ')}, by player and week, with each player's share of his team's. A sack or an aborted play is not a target; kneels, spikes and two-point tries are left out.` }),
     el('p', { text: `Depth charts (team sheets): ${src.depthMethod}. The newest snapshot is compared with the newest one from at least ${DEPTH.minDaysBefore} ${DEPTH.minDaysBefore === 1 ? 'day' : 'days'} earlier: New = not on that slot before, Up / Down = moved on it, Off the chart = was on it. Designations are this week's injury report (${src.injuryFile}) or a reserve list on the weekly roster.` }),
