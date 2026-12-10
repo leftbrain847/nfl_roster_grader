@@ -1524,7 +1524,8 @@ function matchupPlayerRow(p: MatchupPlayer, i: number): HTMLElement {
 /** How the projections and their multipliers are worked out, above the table. */
 function multiplierBlurb(): HTMLElement {
   const group = POSITIONS[state.mGroup].label.toLowerCase();
-  return el('div', { className: 'blurb' }, [
+  return el('details', { className: 'blurb' }, [
+    el('summary', { text: 'How the × numbers work' }),
     el('p', { text: `Each number is his per-game average this season × the multiplier under it. The multiplier is what this week's opponent gives up per game to ${group}s, divided by the league average for ${group}s: ×1.20 means it gives up 20% more than average, ×0.80 20% less (green above 1, red below).` }),
     el('p', { className: 'fine', text: `Small samples are pulled toward ×1.00: each team is counted as if it also had ${STAT_PROJECTION.priorGames} league-average games, or enough of them to hold ${STAT_PROJECTION.priorEvents} average events for rare stats like touchdowns, interceptions and sacks. Per-game averages count only games he played. Not adjusted for injuries this week or for the opponents that team has faced.${SACK_PROJECTION.groups.includes(state.mGroup) ? ' Pressure sacks (P-Sk) is the pressure model: his pressures × the line\'s pressure rate × the QB\'s pressure-to-sack; his page has the breakdown and any line starters out.' : ''}` }),
   ]);
