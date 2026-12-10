@@ -3,7 +3,7 @@
  * week parts, so it adds no data of its own. */
 import { FANTASY_ALLOWED, MATCHUP, type MatchupConfig } from './config.ts';
 import { opportunities, share } from './redZone.ts';
-import type { FantasyAllowed, Game, Matchup, MatchupPlayer, MatchupSide, PlayerResult, Personnel, PracticeReport, RedZoneUsage, TeamResult, UnitClash, UnitResult } from './types.ts';
+import type { FantasyAllowed, Game, Matchup, MatchupPlayer, MatchupSide, PlayerResult, Personnel, PracticeReport, RedZoneUsage, SackProjection, TeamResult, UnitClash, UnitResult } from './types.ts';
 
 export function edgeWord(edge: number, cfg: MatchupConfig = MATCHUP): string {
   for (const [min, word] of cfg.edgeWords) if (edge >= min) return word;
@@ -73,7 +73,10 @@ export function playerEdgeWord(edge: number, cfg: MatchupConfig = MATCHUP): stri
 }
 
 /** Every ranked player whose team plays this week, against the opposing unit his position faces; best score first. */
-export function matchupPlayers(matchups: Matchup[], players: PlayerResult[], teams: TeamResult[], practice: PracticeReport | undefined, cfg: MatchupConfig = MATCHUP): MatchupPlayer[] {
+export function matchupPlayers(
+  matchups: Matchup[], players: PlayerResult[], teams: TeamResult[], practice: PracticeReport | undefined, cfg: MatchupConfig = MATCHUP,
+  sacks?: (p: PlayerResult, opp: string) => SackProjection | null,
+): MatchupPlayer[] {
   const byTeam = new Map(teams.map((t) => [t.team, t]));
   const games = new Map<string, { id: string; opp: string }>();
   for (const m of matchups) {
@@ -96,6 +99,7 @@ export function matchupPlayers(matchups: Matchup[], players: PlayerResult[], tea
       vs: r ? { label: v.label, grade: r.grade, rank: r.rank } : null,
       edge, word: edge === null ? null : playerEdgeWord(edge, cfg),
       status: status.get(p.id) ?? null,
+      ...(sacks ? { sacks: sacks(p, g.opp) } : {}),
     });
   }
   return out.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
