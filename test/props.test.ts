@@ -49,6 +49,13 @@ describe('projected stat lines', () => {
     const td = projectLine(wr, 'ZZZ', c)!.stats.find((s) => s.title === 'Receiving touchdowns')!;
     // ZZZ allowed 2 receiving TDs in 3 games and nobody else allowed any, yet the factor stays modest
     expect(td.factor).toBeLessThan(3);
+    // and it is pulled in further than with the game prior alone
+    const gamesOnly = projectLine(wr, 'ZZZ', c, { ...STAT_PROJECTION, priorEvents: 0 })!.stats.find((s) => s.title === 'Receiving touchdowns')!;
+    expect(gamesOnly.factor).toBeGreaterThan(td.factor);
+  });
+
+  it('a position with no configured columns gets no line', () => {
+    expect(projectLine(wr, 'XXX', ctx, { ...STAT_PROJECTION, columns: {} })).toBeNull();
   });
 
   it('columns follow the config for the position; no line without his games', () => {

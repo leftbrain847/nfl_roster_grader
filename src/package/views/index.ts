@@ -91,6 +91,8 @@ const state = {
   mSort: 'sacks' as 'score' | 'edge' | 'sacks',
   /** Projection table (QB, RB, WR, TE): sort column ('' = the first projected stat) and direction. */
   lSort: '' as string,
+  /** The projection explainer stays open across redraws once opened. */
+  blurbOpen: false,
   lDesc: true,
   prTeam: 'all',
   pTeam: '',
@@ -991,7 +993,7 @@ function playerTable(group: PositionGroup, atPosition: PlayerResult[], setKey: s
 
 const chip = (text: string, on: boolean, onClick: () => void, key?: string): HTMLElement =>
   el('button', { className: `chip${on ? ' on' : ''}`, text, attrs: { 'aria-pressed': String(on), ...(key ? { 'data-sub': key } : {}) }, onClick });
-// without cap hits (sample data, or contracts missing) the value views are empty: open on the board instead
+// a data file without This week opens on Stats
 if (!data.thisWeek) state.view = 'stats';
 const dollars = (m: number): string => `${m >= 0 ? '+' : '-'}$${Math.abs(m).toFixed(1)}M`;
 const valueMeta = (p: PlayerValue, team: boolean): string =>
@@ -1524,12 +1526,18 @@ function matchupPlayerRow(p: MatchupPlayer, i: number): HTMLElement {
 /** How the projections and their multipliers are worked out, above the table. */
 function multiplierBlurb(): HTMLElement {
   const group = POSITIONS[state.mGroup].label.toLowerCase();
-  return el('details', { className: 'blurb' }, [
+  const d = el('details', { className: 'blurb' }, [
     el('summary', { text: 'How the × numbers work' }),
-    el('p', { text: `Each number is his per-game average this season × the multiplier under it. The multiplier is what this week's opponent gives up per game to ${group}s, divided by the league average for ${group}s: ×1.20 means it gives up 20% more than average, ×0.80 20% less (green above 1, red below).` }),
-    el('p', { className: 'fine', text: `Small samples are pulled toward ×1.00: each team is counted as if it also had ${STAT_PROJECTION.priorGames} league-average games, or enough of them to hold ${STAT_PROJECTION.priorEvents} average events for rare stats like touchdowns, interceptions and sacks. Per-game averages count only games he played. Not adjusted for injuries this week or for the opponents that team has faced.${SACK_PROJECTION.groups.includes(state.mGroup) ? ' Pressure sacks (P-Sk) is the pressure model: his pressures × the line\'s pressure rate × the QB\'s pressure-to-sack; his page has the breakdown and any line starters out.' : ''}` }),
+    el('p', { text: `Each number is his per-game average this season × the multiplier under it. The multiplier is what this week's opponent gives up per game to ${group}s, divided by the league average for ${group}s: ×1.20 means it gives up 20% more than average, ×0.80 20% less (green when it helps him, red when it hurts).` }),
+    el('p', { className: 'fine', text: `Small samples are pulled toward ×1.00: each team is counted as if it also had ${STAT_PROJECTION.priorGames} league-average games, or enough of them to hold ${STAT_PROJECTION.priorEvents} average events for rare stats like touchdowns, interceptions and sacks. Per-game averages count only games he played. Not adjusted for injuries this week or for the opponents that team has faced. Players traded mid-season average across both teams. These are averages: for yards and touchdowns the average sits above the typical game, which is closer to where an over/under line is set.${SACK_PROJECTION.groups.includes(state.mGroup) ? ' Two sack numbers: Sck is his sacks per game × this multiplier; P-Sk comes from pressure (his pressures × the line\'s pressure rate allowed × the QB\'s pressure-to-sack). Pressure is steadier than sacks, so when they disagree P-Sk is the better guide; his page has the breakdown and any line starters out.' : ''}` }),
   ]);
+  d.open = state.blurbOpen;
+  d.addEventListener('toggle', () => { state.blurbOpen = d.open; });
+  return d;
 }
+
+/** Green when the matchup helps him, red when it hurts (for interceptions thrown and sacks taken, more is worse). */
+const factorClass = (f: number, lowerIsBetter: boolean): string => (f === 1 ? '' : (f > 1) !== lowerIsBetter ? ' up' : ' down');
 
 /** Every position: one scrolling row per player with his projected stat line, sortable. */
 function projectionTable(list: MatchupPlayer[]): HTMLElement {
@@ -1575,7 +1583,7 @@ function projectionTable(list: MatchupPlayer[]): HTMLElement {
           const x = pick(p, t);
           return el('td', { className: 'num' }, x ? [
             el('span', { className: 'pj-val', text: x.proj.toFixed(STAT_PROJECTION.decimals) }),
-            el('span', { className: `pj-f${x.factor > 1 ? ' up' : x.factor < 1 ? ' down' : ''}`, text: `×${x.factor.toFixed(STAT_PROJECTION.factorDecimals)}` }),
+            el('span', { className: `pj-f${factorClass(x.factor, lower(t))}`, text: `×${x.factor.toFixed(STAT_PROJECTION.factorDecimals)}` }),
           ] : [el('span', { text: '-' })]);
         }),
         hasPSack ? el('td', { className: 'num' }, [el('span', { className: 'pj-val', text: p.sacks ? p.sacks.proj.toFixed(SACK_PROJECTION.decimals) : '-' })]) : null,
@@ -1598,14 +1606,14 @@ function matchupPlayersView(): HTMLElement {
   const vs = MATCHUP.versus[state.mGroup];
   const against = 'unit' in vs ? `the opponent's ${UNITS[vs.unit].long.toLowerCase()} grade` : `the opponent's ${LINE[vs.line].label.toLowerCase()} grade (${LINE[vs.line].stat})`;
   return el('div', {}, [
-    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Position' } }, POSITION_GROUPS.map((g) => chip(g, state.mGroup === g, () => { state.mGroup = g; draw(); }))),
+    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Position' } }, POSITION_GROUPS.map((g) => chip(g, state.mGroup === g, () => { state.mGroup = g; state.lSort = ''; draw(); }))),
     el('div', { className: 'picks' }, [
       selectBox('Game', state.mGame, [['all', 'All games'], ...ms.map((m): [string, string] => [m.id, `${m.away} @ ${m.home}`])], (v) => { state.mGame = v; draw(); }),
       list.some((p) => p.line) ? null : selectBox('Sort', mSort, [...(rushers ? [['sacks', 'Projected sacks'] as [string, string]] : []), ['score', 'Player score'], ['edge', 'Matchup edge']], (v) => { state.mSort = v as 'score' | 'edge' | 'sacks'; draw(); }),
     ]),
     !list.length ? el('p', { className: 'fine', text: 'No ranked players at this position in this game.' })
       : list.some((p) => p.line) ? el('div', {}, [multiplierBlurb(), projectionTable(list)]) : el('ol', { className: 'players' }, list.map(matchupPlayerRow)),
-    el('p', { className: 'fine', text: `${POSITIONS[state.mGroup].label}s: production score (0-100, as on the Players screen) against ${against}, 0-100 with 50 = average, rank 1st = best. Edge = his score minus that grade (${MATCHUP.playerEdgeWords.map(([n, w]) => `${w} ${n >= 0 ? '+' : ''}${n} or more`).join(', ')}, else ${MATCHUP.playerFallbackWord.toLowerCase()}). Tags: this week's practice and game status.${rushers ? ' Projected sacks = his pressures per game × the opposing line\'s pressure rate allowed against the league\'s × the league\'s sacks per defender pressure × the opposing QB\'s pressure-to-sack against the league\'s (shrunk toward average on few pressures). The check line is the sack rate the offense actually allows; OL tags are its line starters ruled out or on a reserve list (flagged, not in the number).' : ''} Tap a name for the player, a team for its page.` }),
+    list.some((p) => p.line) ? el('p', { className: 'fine', text: `Score = his production score (0-100, as on Stats). Edge = that score minus the grade of the unit he faces (${against}). Tags: this week's practice and game status. Tap a name for his page (the matchup in detail), a team for its page.` }) : el('p', { className: 'fine', text: `${POSITIONS[state.mGroup].label}s: production score (0-100, as on the Players screen) against ${against}, 0-100 with 50 = average, rank 1st = best. Edge = his score minus that grade (${MATCHUP.playerEdgeWords.map(([n, w]) => `${w} ${n >= 0 ? '+' : ''}${n} or more`).join(', ')}, else ${MATCHUP.playerFallbackWord.toLowerCase()}). Tags: this week's practice and game status.${rushers ? ' Projected sacks = his pressures per game × the opposing line\'s pressure rate allowed against the league\'s × the league\'s sacks per defender pressure × the opposing QB\'s pressure-to-sack against the league\'s (shrunk toward average on few pressures). The check line is the sack rate the offense actually allows; OL tags are its line starters ruled out or on a reserve list (flagged, not in the number).' : ''} Tap a name for the player, a team for its page.` }),
   ]);
 }
 
