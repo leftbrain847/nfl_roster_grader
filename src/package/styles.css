@@ -353,3 +353,7 @@
 .nfl-data .blurb[open] summary { margin-bottom: 6px; }
 .nfl-data .blurb p { margin: 0 0 6px; }
 .nfl-data .blurb p:last-child { margin-bottom: 0; }
+.nfl-data .m-edges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; }
+.nfl-data .m-off { font-size: 12px; font-weight: 700; min-width: 3.6em; color: var(--muted); }
+.nfl-data .d-tag.e-big-o { background: var(--buy); color: var(--surface); }
+.nfl-data .d-tag.e-big-d { background: var(--sell); color: var(--surface); }

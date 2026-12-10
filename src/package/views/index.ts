@@ -93,6 +93,7 @@ const state = {
   lSort: '' as string,
   /** The projection explainer stays open across redraws once opened. */
   blurbOpen: false,
+  gamesHelpOpen: false,
   lDesc: true,
   prTeam: 'all',
   pTeam: '',
@@ -1617,6 +1618,27 @@ function matchupPlayersView(): HTMLElement {
   ]);
 }
 
+/** The Games explainer, one tap away (open state kept across redraws). */
+function gamesHelp(text: string): HTMLElement {
+  const d = el('details', { className: 'blurb' }, [
+    el('summary', { text: 'How to read the games' }),
+    el('p', { text: `Edge = the offense's grade minus the defense's (both 0-100, 50 = average): ${MATCHUP.edgeWords.map(([n, w]) => `${w} ${n >= 0 ? '+' : ''}${n} or more`).join(', ')}, else ${MATCHUP.fallbackWord.toLowerCase()}. Green favours the offense, red the defense; solid colour = a big edge (${MATCHUP.edgeWords[0]?.[0] ?? ''}+), light = an edge, grey = even.` }),
+    el('p', { className: 'fine', text }),
+  ]);
+  d.open = state.gamesHelpOpen;
+  d.addEventListener('toggle', () => { state.gamesHelpOpen = d.open; });
+  return d;
+}
+
+/** One side of a game card: "MIN offense" then its pass and rush edges as coloured words. */
+function edgeLine(sd: MatchupSide): HTMLElement {
+  const big = MATCHUP.edgeWords[0]?.[0] ?? 0;
+  const strength = (e: number): string => (e >= big ? ' e-big-o' : e <= -big ? ' e-big-d' : '');
+  const tag = (label: string, c: UnitClash): HTMLElement =>
+    el('span', { className: `d-tag ${edgeClass(c.edge)}${strength(c.edge)}`, text: `${label} ${c.edge >= 0 ? '+' : ''}${c.edge}`, attrs: { title: c.word } });
+  return el('span', { className: 'm-edges' }, [el('span', { className: 'm-off', text: `${sd.team} O` }), tag('Pass', sd.pass), tag('Rush', sd.rush)]);
+}
+
 function matchupsView(): HTMLElement {
   const ms = data.thisWeek?.matchups ?? [];
   const toggle = data.thisWeek?.matchupPlayers ? el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Matchups view' } }, [
@@ -1630,7 +1652,7 @@ function matchupsView(): HTMLElement {
   ]);
   const head = [
     el('h2', { className: 'pos-title', text: `Week ${data.thisWeek?.week ?? ''} matchups` }),
-    el('p', { className: 'fine', text: `Each offense against the other defense: unit grades (0-100 from opponent-adjusted EPA/play, rank in brackets) and the gap between them; what the defense allows per game by position (adjusted, rank 1 = allows the most); the offense's top red zone players (share of the team's targets + carries ${RED_ZONE.zones.map((z) => `inside the ${z.maxYardline}`).join(' / ')}, season); personnel share of snaps; and players listed Out, Doubtful or Questionable. Tap a game.` }),
+    gamesHelp(`Each offense against the other defense: unit grades (0-100 from opponent-adjusted EPA/play, rank in brackets) and the gap between them; what the defense allows per game by position (adjusted, rank 1 = allows the most); the offense's top red zone players (share of the team's targets + carries ${RED_ZONE.zones.map((z) => `inside the ${z.maxYardline}`).join(' / ')}, season); personnel share of snaps; and players listed Out, Doubtful or Questionable. Tap a game for the detail and its players.`),
   ];
   if (!ms.length) return el('div', { className: 'rankings' }, [...head, el('p', { className: 'fine', text: 'No games this week.' })]);
   return el('div', { className: 'rankings' }, [
@@ -1639,12 +1661,12 @@ function matchupsView(): HTMLElement {
     el('ul', { className: 'players' }, ms.map((m) => {
       const open = state.open.has(`m-${m.id}`);
       const result = m.homeScore !== null && m.awayScore !== null ? `Final ${m.away} ${m.awayScore}, ${m.home} ${m.homeScore}` : fmtDate(m.gameday);
-      const edges = m.sides.map((sd) => `${sd.team} pass ${sd.pass.edge >= 0 ? '+' : ''}${sd.pass.edge}, rush ${sd.rush.edge >= 0 ? '+' : ''}${sd.rush.edge}`).join(' · ');
       return el('li', { className: `player${open ? ' open' : ''}` }, [
         el('button', { className: 'player-head', attrs: { 'aria-expanded': String(open), 'data-game': m.id }, onClick: () => { if (open) state.open.delete(`m-${m.id}`); else state.open.add(`m-${m.id}`); draw(); root.querySelector<HTMLElement>(`[data-game="${m.id}"]`)?.focus(); } }, [
           el('span', { className: 'p-main' }, [
             el('span', { className: 'p-name', text: `${m.away} @ ${m.home}` }),
-            el('span', { className: 'p-meta', text: `${result} · ${edges}` }),
+            el('span', { className: 'p-meta', text: result }),
+            ...m.sides.map(edgeLine),
           ]),
         ]),
         open ? el('div', { className: 'player-body' }, [
