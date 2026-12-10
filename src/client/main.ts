@@ -4,12 +4,13 @@
  */
 import data from '@roster-data';
 import { mountNflData } from '../package/index.ts';
-import { NFLVERSE_LABELS } from '../sources/nflverse/labels.ts';
+import { NFLVERSE_LABELS, NFLVERSE_TITLE } from '../sources/nflverse/labels.ts';
 
 const app = document.getElementById('app');
 if (app) {
   mountNflData(app, data, {
     source: NFLVERSE_LABELS,
+    title: NFLVERSE_TITLE,
     route: location.hash,
     onRoute: (h) => {
       try {

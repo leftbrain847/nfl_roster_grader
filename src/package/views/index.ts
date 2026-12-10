@@ -1,21 +1,22 @@
 /**
  * NFL Data views as a component: `mountNflData(root, data, host)` draws the model's output into `root` and returns a
- * teardown. Tabs: This week (fantasy points allowed by position, red zone usage, personnel, practice status, and every
- * game's matchup), Value (production and fantasy points per cap dollar), Production (position rankings, a page per
- * player), Front office (cap value by team, and the team grade board with its buy / sell calls and team sheets) and
- * Moves. Everything it touches is inside `root` (plus one keydown listener on root's document for Escape, removed by
+ * teardown. Screens (SCREENS): This week (each player against the unit he faces, with projected sacks for pass
+ * rushers; game cards, red zone, personnel, practice, points allowed), Players (one sortable table per position with
+ * column sets from PLAYER_TABLE), Teams (unit grades, odds and calls; moves) and Money (production and fantasy points
+ * per cap dollar, cap value by team). Every player name opens his page and every team name its sheet. Everything it touches is inside `root` (plus one keydown listener on root's document for Escape, removed by
  * the teardown); where the data came from is worded by `host.source`. Text goes in as text, never HTML.
  */
 import {
   ADJUST, GAME_LOG, MOVES, LINE, LINE_KEYS, LINE_TARGETS, PLAYOFF_SIM, TRADE_COST, POSITION_GROUPS, POSITIONS, STATS, UNIT_KEYS, UNITS, VALUE, VERDICT,
   type LineKey, type MoveKind, type PositionGroup, type RankingMode, type UnitKey, type Verdict,
-  TEAM_SCHEDULE, FANTASY_ALLOWED, RED_ZONE, THIS_WEEK, UNIT_METRICS, DEPTH, PERSONNEL, MATCHUP, COMPARE, type FantasyPos,
+  TEAM_SCHEDULE, FANTASY_ALLOWED, RED_ZONE, UNIT_METRICS, DEPTH, PERSONNEL, MATCHUP, COMPARE, type FantasyPos,
+  SCREENS, BRAND, PLAYER_TABLE, SACK_PROJECTION, type Screen, type PlayerColumnKey, type StatKey,
 } from '../model/config.ts';
 import { buildComparison, comparable } from '../model/compare.ts';
 import { ordinal } from '../model/stats.ts';
 import { logTotals } from '../model/profiles.ts';
 import { share } from '../model/redZone.ts';
-import type { ModelOutput, MatchupPlayer, TeamSchedule, PlayerStatus, MatchupSide, UnitClash, PracticeRow, PersonnelExact, DepthChartView, DepthEntry, UnitResult, ContractDetail, FrontOffice, LineTarget, Lineup, MoveGrade, TradeCard, TradeSide, PlayerContract, PlayerProfile, PlayerResult, PlayerValue, TeamResult } from '../model/types.ts';
+import type { ModelOutput, MatchupPlayer, SackProjection, TeamSchedule, PlayerStatus, MatchupSide, UnitClash, PracticeRow, PersonnelExact, DepthChartView, DepthEntry, UnitResult, ContractDetail, FrontOffice, LineTarget, Lineup, MoveGrade, TradeCard, TradeSide, PlayerContract, PlayerProfile, PlayerResult, PlayerValue, TeamResult } from '../model/types.ts';
 import { elFor } from './ui';
 import type { SourceLabels } from '../contract.ts';
 
@@ -27,6 +28,8 @@ export interface NflDataHost {
   route?: string;
   /** Called with the new route when the views change it ('' = the front page). */
   onRoute?: (route: string) => void;
+  /** The header's title (default BRAND.title). */
+  title?: string;
 }
 
 /** Draw the views into `root`; returns a teardown that removes them and their listener. */
@@ -40,11 +43,17 @@ root.classList.add('nfl-data');
 const MOVES_PAGE = 60;
 
 type SortKey = 'team' | 'verdict' | 'odds' | UnitKey;
-type View = 'week' | 'value' | 'players' | 'office' | 'moves';
+type View = Screen;
 
 const state = {
   /** Opens on This week (the current week's matchups) when the data has it. */
-  view: (data.thisWeek ? 'week' : 'value') as View,
+  view: (data.thisWeek ? 'week' : 'players') as View,
+  teamsView: 'grades' as 'grades' | 'moves',
+  moneyView: 'production' as 'production' | 'fantasy' | 'cap',
+  /** Players table: column set, sort column (a column key or a stat key) and direction. */
+  colSet: PLAYER_TABLE.defaultSet,
+  tSort: '' as string,
+  tDesc: true,
   sort: 'odds' as SortKey,
   desc: true,
   filter: 'all' as Verdict | 'all',
@@ -56,11 +65,9 @@ const state = {
   /** The open player page, on top of the team sheet if both are open. */
   player: null as string | null,
   query: '',
-  valueView: 'production' as 'production' | 'fantasy',
   valuePos: 'All',
   valueOrder: 'best' as 'best' | 'worst',
   rosterBudget: VALUE.roster.budgetsMillions[0] ?? 0,
-  officeView: 'cap' as 'cap' | 'board',
   moveTeam: 'all',
   moveGroup: 'all',
   moveKind: 'all',
@@ -76,10 +83,10 @@ const state = {
   faAdjusted: true,
   weekView: 'matchups' as 'matchups' | 'fantasy' | 'redzone' | 'personnel' | 'practice',
   /** Matchups: game cards, or players against the unit they face (filtered by position and game, sorted). */
-  mView: 'games' as 'games' | 'players',
-  mGroup: 'QB' as PositionGroup,
+  mView: 'players' as 'games' | 'players',
+  mGroup: (SACK_PROJECTION.groups[0] ?? 'QB') as PositionGroup,
   mGame: 'all',
-  mSort: 'score' as 'score' | 'edge',
+  mSort: 'sacks' as 'score' | 'edge' | 'sacks',
   prTeam: 'all',
   pTeam: '',
   rzTeam: '',
@@ -278,6 +285,7 @@ function playerCard(p: PlayerResult, opts: { showTeam: boolean; rank?: number })
       el('span', { className: 'p-main' }, [
         el('span', { className: 'p-name', text: p.name }),
         el('span', { className: 'p-meta', text: `${opts.showTeam ? `${p.team} · ` : ''}${p.group} · ${p.volume} · #${p.rank} of ${p.qualifiedAtPosition}` }),
+        badges(p.id),
       ]),
       el('span', { className: `p-score num ${band(s)}`, text: String(Math.round(s)) }),
     ]),
@@ -552,17 +560,34 @@ function statusBox(st: PlayerStatus | undefined, team: string): HTMLElement | nu
   ]);
 }
 
+/** His game this week, at the top of his page: the unit he faces, the edge, projected sacks for a pass rusher. */
+function weekMatchup(id: string): HTMLElement | null {
+  const m = data.thisWeek?.matchupPlayers?.find((x) => x.id === id);
+  if (!m) return null;
+  return el('section', { className: 'shop' }, [
+    el('h3', { text: `Week ${data.thisWeek?.week ?? ''} matchup` }),
+    el('p', { className: 'p-contract' }, [
+      el('span', { text: 'vs ' }), teamLink(m.opp, `wm-${id}`),
+      el('span', { text: m.vs ? ` · his ${Math.round(m.score)} against their ${m.vs.label} ${m.vs.grade} (${ordinal(m.vs.rank)})${m.word && m.edge !== null ? ` · ${m.word} ${m.edge >= 0 ? '+' : ''}${m.edge}` : ''}` : ' · no grade for the unit he faces' }),
+    ]),
+    m.sacks ? el('p', { className: 'p-contract', text: `Projected sacks ${m.sacks.proj.toFixed(2)}` }) : null,
+    m.sacks ? sackLine(m.sacks) : null,
+    el('button', { className: 'more', text: 'All matchups at his position', onClick: () => { state.view = 'week'; state.weekView = 'matchups'; state.mView = 'players'; state.mGroup = m.group; state.mGame = 'all'; closePlayer(); } }),
+  ]);
+}
+
 function playerSheet(p: PlayerProfile): HTMLElement {
   const ranked = players.get(p.id);
   return el('div', { className: 'sheet-backdrop', onClick: (e) => { if (e.target === e.currentTarget) closePlayer(); } }, [
     el('article', { className: 'sheet player-sheet', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': `${p.name} game log and contract` } }, [
       el('header', { className: 'sheet-head' }, [
         el('div', {}, [
-          el('p', { className: 'eyebrow', text: `${p.team} ${teams.get(p.team)?.name ?? ''} · ${p.pos}` }),
+          el('p', { className: 'eyebrow' }, [teamLink(p.team, `ps-${p.id}`, `${p.team} ${teams.get(p.team)?.name ?? ''}`.trim()), el('span', { text: ` · ${p.pos}` })]),
           el('h2', { text: p.name }),
         ]),
         el('button', { className: 'close', text: 'Close', onClick: closePlayer }),
       ]),
+      weekMatchup(p.id),
       compareButton(p.id),
       statusBox(p.status, p.team),
       ranked ? el('section', { className: 'shop' }, [
@@ -787,24 +812,146 @@ function playersView(): HTMLElement {
   ]);
   const group = state.group;
   const atPosition = data.players.filter((p) => p.group === group);
-  const list = atPosition.filter((p) => state.prodTeam === 'all' || p.team === state.prodTeam).sort((a, b) => score(b) - score(a));
   const teamCodes = [...teams.keys()].sort();
   const pos = POSITIONS[group];
   const weights = Object.entries(pos.weights).map(([k, w]) => `${STATS[k as keyof typeof STATS].label} ${Math.round(100 * (w ?? 0))}%`).join(' · ');
   const minWord = { dropbacks: 'dropbacks', carries: 'carries', targets: 'targets', defenseSnaps: 'defense snaps' }[pos.minimum.per];
+  const shown = atPosition.filter((p) => state.prodTeam === 'all' || p.team === state.prodTeam).length;
+  const set = PLAYER_TABLE.sets[state.colSet] ?? PLAYER_TABLE.sets[PLAYER_TABLE.defaultSet];
   return el('section', { className: 'rankings' }, [
     profiles.size ? playerSearch() : null,
     el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Position' } }, groups),
+    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Columns' } }, Object.entries(PLAYER_TABLE.sets).map(([k, x]) =>
+      chip(x.label, state.colSet === k, () => { state.colSet = k; state.tSort = ''; draw(); }, `cols-${k}`))),
     modes,
     el('div', { className: 'picks' }, [
       selectBox('Team', state.prodTeam, [['all', 'All teams'], ...teamCodes.map((t): [string, string] => [t, `${t} ${teams.get(t)?.name ?? ''}`.trim()])], (v) => { state.prodTeam = v; draw(); }),
-      state.prodTeam !== 'all' ? el('button', { className: 'more', text: `${state.prodTeam} schedule and grades`, attrs: { 'data-team-open': state.prodTeam }, onClick: () => openTeam(state.prodTeam) }) : null,
+      state.prodTeam !== 'all' ? el('button', { className: 'more', text: `${state.prodTeam} team page`, attrs: { 'data-team-open': state.prodTeam }, onClick: () => openTeam(state.prodTeam) }) : null,
     ]),
-    el('h2', { className: 'pos-title', text: `${state.prodTeam === 'all' ? '' : `${state.prodTeam} `}${pos.label}s` }),
-    el('p', { className: 'fine', text: `${weights}. Minimum ${pos.minimum.perTeamGame} ${minWord} per team game. ${atPosition.length} qualified${state.prodTeam === 'all' ? '' : `, ${list.length} on ${state.prodTeam}; the score and #rank are still league-wide`}.` }),
-    list.length
-      ? el('ol', { className: 'players' }, list.map((p, i) => playerCard(p, { showTeam: true, rank: i + 1 })))
-      : el('p', { className: 'fine', text: `No qualified ${pos.label.toLowerCase()}s on ${state.prodTeam} yet.` }),
+    el('h2', { className: 'pos-title', text: `${state.prodTeam === 'all' ? '' : `${state.prodTeam} `}${pos.label}s · ${set?.label ?? ''}` }),
+    shown ? playerTable(group, atPosition) : el('p', { className: 'fine', text: `No qualified ${pos.label.toLowerCase()}s on ${state.prodTeam} yet.` }),
+    el('p', { className: 'fine', text: `Score = production, 0-100 percentile at the position (${weights}). Minimum ${pos.minimum.perTeamGame} ${minWord} per team game; ${atPosition.length} qualified${state.prodTeam === 'all' ? '' : `, ${shown} on ${state.prodTeam}: scores and ranks are still league-wide`}. Tap a column to sort, a name for his page, a team for its page. Tags: this week's practice and game status.` }),
+  ]);
+}
+
+// ------------------------------------------------------------------ players table
+
+const pprCol = (kind: PlayerProfile['kind']): number => GAME_LOG.columns[kind].findIndex((c) => c.label === PLAYER_TABLE.columns.ppr.label);
+const valueById = new Map(data.value.players.map((v) => [v.id, v]));
+
+interface TableRow { p: PlayerResult; cells: Map<string, number | null> }
+
+/** Every number the table can show for a player, keyed by column (stats as `stat:<key>`). */
+function tableRow(p: PlayerResult): TableRow {
+  const prof = profiles.get(p.id);
+  const v = valueById.get(p.id);
+  const log = prof?.log ?? [];
+  const k = prof ? pprCol(prof.kind) : -1;
+  const ppr = k >= 0 && log.length ? log.reduce((sum, r) => sum + (r.v[k] ?? 0), 0) : null;
+  const snaps = log.map((r) => r.snapPct).filter((x): x is number => x !== null);
+  const cells = new Map<string, number | null>([
+    ['score', score(p)],
+    ['games', log.length || null],
+    ['snapPct', snaps.length ? snaps.reduce((a, b) => a + b, 0) / snaps.length : null],
+    ['ppr', ppr],
+    ['pprPerGame', ppr !== null && log.length ? ppr / log.length : null],
+    ['pprRank', null],
+    ['capHit', v?.capMillions ?? null],
+    ['worth', v?.worthMillions ?? null],
+    ['surplus', v?.surplus ?? null],
+    ['apy', p.contract?.apyMillions ?? null],
+    ['lastYear', p.contract?.lastYear ?? null],
+  ]);
+  for (const st of p.stats) cells.set(`stat:${st.key}`, st.value);
+  return { p, cells };
+}
+
+/** This week's practice line, game designation and reserve list as small tags beside a name. */
+function badges(id: string): HTMLElement | null {
+  const tags = badgeTags(id);
+  return tags?.length ? el('span', { className: 'mp-tags', attrs: { title: 'This week\'s practice and game status' } }, tags) : null;
+}
+
+/** The tags alone; null when the data has no status for him (a file from before statuses). */
+function badgeTags(id: string): HTMLElement[] | null {
+  const st = profiles.get(id)?.status;
+  if (!st) return null;
+  const r = st.report;
+  const current = !!r && r.wk === st.reportWeek;
+  return [
+    st.reserve ? el('span', { className: 'd-tag d-inj', text: st.reserve }) : null,
+    current && r.practice ? el('span', { className: `d-tag ${tagClass(r.practice)}`, text: r.practice }) : null,
+    current && r.game ? el('span', { className: `d-tag ${tagClass(r.game)}`, text: r.game }) : null,
+  ].filter((x): x is HTMLElement => !!x);
+}
+
+/** A player's name that opens his page (plain text when he has none). */
+function playerLink(id: string, name: string, key: string): HTMLElement {
+  return profiles.has(id)
+    ? el('button', { className: 'link', text: name, attrs: { 'data-pl': key }, onClick: (e) => { e.stopPropagation(); openPlayer(id, `[data-pl="${key}"]`); } })
+    : el('span', { text: name });
+}
+
+/** A team code that opens its page. */
+function teamLink(team: string, key: string, text = team): HTMLElement {
+  return teams.has(team)
+    ? el('button', { className: 'link', text, attrs: { 'data-tl': key, 'data-team-open': team }, onClick: (e) => { e.stopPropagation(); openTeam(team); } })
+    : el('span', { text });
+}
+
+function playerTable(group: PositionGroup, atPosition: PlayerResult[]): HTMLElement {
+  const set = PLAYER_TABLE.sets[state.colSet] ?? PLAYER_TABLE.sets[PLAYER_TABLE.defaultSet]!;
+  const statKeys = Object.keys(POSITIONS[group].weights) as StatKey[];
+  type Col = { key: string; label: string; title: string; decimals: number; lowerIsBetter: boolean; suffix: string };
+  const cols: Col[] = set.columns.flatMap((c: PlayerColumnKey): Col[] => c === 'stats'
+    ? statKeys.map((k) => ({ key: `stat:${k}`, label: STATS[k].label, title: STATS[k].label, decimals: STATS[k].decimals, lowerIsBetter: !!STATS[k].lowerIsBetter, suffix: STATS[k].suffix ?? '' }))
+    : [{ key: c, ...PLAYER_TABLE.columns[c], lowerIsBetter: !!PLAYER_TABLE.columns[c].lowerIsBetter, suffix: '' }]);
+  // PPR rank is league-wide at the position, whatever the team filter
+  const all = atPosition.map(tableRow);
+  [...all].filter((r) => r.cells.get('pprPerGame') != null)
+    .sort((a, b) => (b.cells.get('pprPerGame') as number) - (a.cells.get('pprPerGame') as number))
+    .forEach((r, i) => r.cells.set('pprRank', i + 1));
+  const rows = all.filter((r) => state.prodTeam === 'all' || r.p.team === state.prodTeam);
+  const sortKey = state.tSort && cols.some((c) => c.key === state.tSort) ? state.tSort : set.sort === 'stats' ? cols[0]?.key ?? 'score' : set.sort;
+  const sortCol = cols.find((c) => c.key === sortKey);
+  const desc = state.tSort ? state.tDesc : !(sortCol?.lowerIsBetter ?? false);
+  rows.sort((a, b) => {
+    const x = a.cells.get(sortKey) ?? null;
+    const y = b.cells.get(sortKey) ?? null;
+    if (x === null || y === null) return x === y ? a.p.name.localeCompare(b.p.name) : x === null ? 1 : -1;
+    return (desc ? y - x : x - y) || a.p.name.localeCompare(b.p.name);
+  });
+  const head = (c: Col): HTMLElement => {
+    const on = c.key === sortKey;
+    return el('th', { attrs: { scope: 'col', title: c.title, 'aria-sort': on ? (desc ? 'descending' : 'ascending') : 'none' } }, [
+      el('button', { className: 'th-btn', text: `${c.label}${on ? (desc ? ' ↓' : ' ↑') : ''}`, attrs: { 'data-sort': c.key }, onClick: () => {
+        if (on) { state.tSort = c.key; state.tDesc = !desc; } else { state.tSort = c.key; state.tDesc = !c.lowerIsBetter; }
+        draw(); focusOn(`[data-sort="${c.key}"]`);
+      } }),
+    ]);
+  };
+  const cell = (r: TableRow, c: Col): HTMLElement => {
+    const x = r.cells.get(c.key) ?? null;
+    const cls = c.key === 'score' && x !== null ? `num grade ${band(x)}` : 'num';
+    const txt = x === null ? '-' : c.key === 'surplus' ? `${x >= 0 ? '+' : ''}${x.toFixed(c.decimals)}` : `${x.toFixed(c.decimals)}${c.suffix}`;
+    return el('td', { className: c.key === 'score' ? 'num' : cls }, c.key === 'score' && x !== null ? [el('span', { className: cls, text: txt })] : [el('span', { text: txt })]);
+  };
+  return el('div', { className: 'table-wrap' }, [
+    el('table', { className: 'log ptable' }, [
+      el('thead', {}, [el('tr', {}, [
+        el('th', { className: 'left', attrs: { scope: 'col' }, text: 'Player' }),
+        el('th', { className: 'left', attrs: { scope: 'col' }, text: 'Team' }),
+        ...cols.map(head),
+      ])]),
+      el('tbody', {}, rows.map((r, i) => el('tr', {}, [
+        el('th', { className: 'left', attrs: { scope: 'row' } }, [el('div', { className: 'pt-name' }, [
+          el('span', { className: 'pt-rank num', text: String(i + 1) }),
+          el('span', { className: 'pt-who' }, [playerLink(r.p.id, r.p.name, `pt-${r.p.id}`), badges(r.p.id)]),
+        ])]),
+        el('td', { className: 'left' }, [teamLink(r.p.team, `pt-${r.p.id}-t`)]),
+        ...cols.map((c) => cell(r, c)),
+      ]))),
+    ]),
   ]);
 }
 
@@ -813,10 +960,7 @@ function playersView(): HTMLElement {
 const chip = (text: string, on: boolean, onClick: () => void, key?: string): HTMLElement =>
   el('button', { className: `chip${on ? ' on' : ''}`, text, attrs: { 'aria-pressed': String(on), ...(key ? { 'data-sub': key } : {}) }, onClick });
 // without cap hits (sample data, or contracts missing) the value views are empty: open on the board instead
-if (!data.thisWeek && !data.value.players.length) {
-  state.view = 'office';
-  state.officeView = 'board';
-}
+if (!data.thisWeek && !data.value.players.length) state.view = 'teams';
 const dollars = (m: number): string => `${m >= 0 ? '+' : '-'}$${Math.abs(m).toFixed(1)}M`;
 const valueMeta = (p: PlayerValue, team: boolean): string =>
   `${team ? `${p.team} · ` : ''}${p.group} · ${ordinal(Math.min(99, Math.round(p.production)))} percentile · worth ${money(p.worthMillions)}, cap hit ${money(p.capMillions)}`;
@@ -856,7 +1000,7 @@ function productionView(): HTMLElement {
 function valueRow(id: string, key: string, name: string, meta: string, figure: string, lead?: string): HTMLElement {
   const inner = [
     lead !== undefined ? el('span', { className: 'p-rank num', text: lead }) : null,
-    el('span', { className: 'p-main' }, [el('span', { className: 'p-name', text: name }), el('span', { className: 'p-meta', text: meta })]),
+    el('span', { className: 'p-main' }, [el('span', { className: 'p-name', text: name }), el('span', { className: 'p-meta', text: meta }), badges(id)]),
     el('span', { className: 'v-figure num', text: figure }),
   ];
   return el('li', { className: 'player' }, [
@@ -941,23 +1085,24 @@ function officesView(): HTMLElement {
   ]);
 }
 
-function valueView(): HTMLElement {
+function moneyView(): HTMLElement {
   return el('section', { className: 'rankings' }, [
-    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Value view' } }, [
-      chip('Production per $', state.valueView === 'production', () => { state.valueView = 'production'; draw(); }),
-      chip('Fantasy per $', state.valueView === 'fantasy', () => { state.valueView = 'fantasy'; draw(); }),
+    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Money view' } }, [
+      chip('Production per $', state.moneyView === 'production', () => { state.moneyView = 'production'; draw(); }, 'production'),
+      chip('Cap value by team', state.moneyView === 'cap', () => { state.moneyView = 'cap'; draw(); }, 'cap'),
+      chip('Fantasy per $', state.moneyView === 'fantasy', () => { state.moneyView = 'fantasy'; draw(); }, 'fantasy'),
     ]),
-    state.valueView === 'production' ? productionView() : fantasyView(),
+    state.moneyView === 'production' ? productionView() : state.moneyView === 'cap' ? officesView() : fantasyView(),
   ]);
 }
 
-function officeView(): HTMLElement {
+function teamsView(): HTMLElement {
   return el('section', { className: 'rankings' }, [
-    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Front office view' } }, [
-      chip('Cap value', state.officeView === 'cap', () => { state.officeView = 'cap'; draw(); }, 'cap'),
-      chip('Team grades and trades', state.officeView === 'board', () => { state.officeView = 'board'; draw(); }, 'board'),
+    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Teams view' } }, [
+      chip('Grades and odds', state.teamsView === 'grades', () => { state.teamsView = 'grades'; draw(); }, 'board'),
+      chip('Moves', state.teamsView === 'moves', () => { state.teamsView = 'moves'; draw(); }, 'moves'),
     ]),
-    state.officeView === 'cap' ? officesView() : leagueView(),
+    state.teamsView === 'grades' ? leagueView() : movesView(),
   ]);
 }
 
@@ -1311,29 +1456,43 @@ function matchupSide(sd: MatchupSide): HTMLElement {
   ]);
 }
 
+/** Projected sacks for a pass rusher: the number, then how it was built, then the check and any line starters out. */
+function sackLine(x: SackProjection): HTMLElement {
+  const f = (n: number): string => `×${n.toFixed(2)}`;
+  return el('span', { className: 'sk-line' }, [
+    el('span', { className: 'p-meta', text: `${x.pressuresPerGame.toFixed(1)} pressures/g · line ${f(x.lineFactor)} (pressured ${x.pressureRateAllowed}%) · QB ${f(x.qbFactor)} (${x.qb ? `${x.qb.name}, ${x.qb.p2s}% pressure-to-sack` : 'unknown, league rate'})` }),
+    el('span', { className: 'p-meta', text: `Check: sacked on ${x.sackRateAllowed}% of dropbacks (league ${x.leagueSackRate}%) · his own ${x.actualPerGame.toFixed(2)} sacks/g` }),
+    x.olOut.length ? el('span', { className: 'p-meta sk-ol', text: `OL starters out: ${x.olOut.map((o) => `${o.name} (${o.status})`).join(', ')}` }) : null,
+  ]);
+}
+
 function matchupPlayerRow(p: MatchupPlayer, i: number): HTMLElement {
-  const inner = [
-    el('span', { className: 'p-rank num', text: String(i + 1) }),
-    el('span', { className: 'p-main' }, [
-      el('span', { className: 'p-name', text: p.name }),
-      el('span', { className: 'p-meta', text: `${p.team} ${p.group} · #${p.rank} of ${p.qualified} · vs ${p.opp} ${p.vs ? `${p.vs.label} ${ordinal(p.vs.rank)}` : '(no grade)'}` }),
-      el('span', { className: 'mp-tags' }, [
-        p.word !== null && p.edge !== null ? el('span', { className: `d-tag ${edgeClass(p.edge, MATCHUP.playerEdgeWords)}`, text: `${p.word} ${p.edge >= 0 ? '+' : ''}${p.edge}` }) : null,
-        p.status ? el('span', { className: `d-tag ${tagClass(p.status)}`, text: p.status }) : null,
-      ]),
-    ]),
-    el('span', { className: 'mp-scores' }, [
-      el('span', { className: 'mp-score' }, [el('span', { className: `p-score num ${band(p.score)}`, text: String(Math.round(p.score)) }), el('span', { className: 'mp-cap', text: p.group })]),
-      el('span', { className: 'mp-score' }, [
-        el('span', { className: `p-score num ${p.vs ? band(p.vs.grade) : ''}`, text: p.vs ? String(p.vs.grade) : '-' }),
-        el('span', { className: 'mp-cap', text: p.vs ? `${p.opp} ${p.vs.label}` : p.opp }),
-      ]),
-    ]),
-  ];
+  const key = `mp-${p.id}`;
+  const sk = p.sacks ?? null;
   return el('li', { className: 'player' }, [
-    profiles.has(p.id)
-      ? el('button', { className: 'player-head', attrs: { 'data-mp': p.id }, onClick: () => openPlayer(p.id, `[data-mp="${p.id}"]`) }, inner)
-      : el('div', { className: 'player-head' }, inner),
+    el('div', { className: `player-head${sk ? ' with-sk' : ''}` }, [
+      el('span', { className: 'p-rank num', text: String(i + 1) }),
+      el('span', { className: 'p-main' }, [
+        el('span', { className: 'p-name' }, [playerLink(p.id, p.name, key)]),
+        el('span', { className: 'p-meta' }, [
+          teamLink(p.team, `${key}-t`), el('span', { text: ` ${p.group} · #${p.rank} of ${p.qualified} · vs ` }), teamLink(p.opp, `${key}-o`),
+          el('span', { text: ` ${p.vs ? `${p.vs.label} ${ordinal(p.vs.rank)}` : '(no grade)'}` }),
+        ]),
+        el('span', { className: 'mp-tags' }, [
+          p.word !== null && p.edge !== null ? el('span', { className: `d-tag ${edgeClass(p.edge, MATCHUP.playerEdgeWords)}`, text: `${p.word} ${p.edge >= 0 ? '+' : ''}${p.edge}` }) : null,
+          ...(badgeTags(p.id) ?? (p.status ? [el('span', { className: `d-tag ${tagClass(p.status)}`, text: p.status })] : [])),
+        ]),
+      ]),
+      el('span', { className: 'mp-scores' }, [
+        sk ? el('span', { className: 'mp-score' }, [el('span', { className: 'p-score num sk-proj', text: sk.proj.toFixed(2) }), el('span', { className: 'mp-cap', text: 'proj sacks' })]) : null,
+        el('span', { className: 'mp-score' }, [el('span', { className: `p-score num ${band(p.score)}`, text: String(Math.round(p.score)) }), el('span', { className: 'mp-cap', text: p.group })]),
+        el('span', { className: 'mp-score' }, [
+          el('span', { className: `p-score num ${p.vs ? band(p.vs.grade) : ''}`, text: p.vs ? String(p.vs.grade) : '-' }),
+          el('span', { className: 'mp-cap', text: p.vs ? `${p.opp} ${p.vs.label}` : p.opp }),
+        ]),
+      ]),
+      sk ? sackLine(sk) : null,
+    ]),
   ]);
 }
 
@@ -1342,19 +1501,22 @@ function matchupPlayersView(): HTMLElement {
   const all = data.thisWeek?.matchupPlayers ?? [];
   if (state.mGame !== 'all' && !ms.some((m) => m.id === state.mGame)) state.mGame = 'all';
   const list = all.filter((p) => p.group === state.mGroup && (state.mGame === 'all' || p.game === state.mGame));
-  if (state.mSort === 'edge') list.sort((a, b) => (b.edge ?? -Infinity) - (a.edge ?? -Infinity) || b.score - a.score);
+  const rushers = SACK_PROJECTION.groups.includes(state.mGroup);
+  const mSort = state.mSort === 'sacks' && !rushers ? 'score' : state.mSort;
+  if (mSort === 'edge') list.sort((a, b) => (b.edge ?? -Infinity) - (a.edge ?? -Infinity) || b.score - a.score);
+  if (mSort === 'sacks') list.sort((a, b) => (b.sacks?.proj ?? -Infinity) - (a.sacks?.proj ?? -Infinity) || b.score - a.score);
   const vs = MATCHUP.versus[state.mGroup];
   const against = 'unit' in vs ? `the opponent's ${UNITS[vs.unit].long.toLowerCase()} grade` : `the opponent's ${LINE[vs.line].label.toLowerCase()} grade (${LINE[vs.line].stat})`;
   return el('div', {}, [
     el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Position' } }, POSITION_GROUPS.map((g) => chip(g, state.mGroup === g, () => { state.mGroup = g; draw(); }))),
     el('div', { className: 'picks' }, [
       selectBox('Game', state.mGame, [['all', 'All games'], ...ms.map((m): [string, string] => [m.id, `${m.away} @ ${m.home}`])], (v) => { state.mGame = v; draw(); }),
-      selectBox('Sort', state.mSort, [['score', 'Player score'], ['edge', 'Matchup edge']], (v) => { state.mSort = v as 'score' | 'edge'; draw(); }),
+      selectBox('Sort', mSort, [...(rushers ? [['sacks', 'Projected sacks'] as [string, string]] : []), ['score', 'Player score'], ['edge', 'Matchup edge']], (v) => { state.mSort = v as 'score' | 'edge' | 'sacks'; draw(); }),
     ]),
-    el('p', { className: 'fine', text: `${POSITIONS[state.mGroup].label}s: production score (0-100, as on the Production tab) against ${against}, 0-100 with 50 = average, rank 1st = best. Edge = his score minus that grade (${MATCHUP.playerEdgeWords.map(([n, w]) => `${w} ${n >= 0 ? '+' : ''}${n} or more`).join(', ')}, else ${MATCHUP.playerFallbackWord.toLowerCase()}). Tags: this week's game designation. Tap a player.` }),
     list.length
       ? el('ol', { className: 'players' }, list.map(matchupPlayerRow))
       : el('p', { className: 'fine', text: 'No ranked players at this position in this game.' }),
+    el('p', { className: 'fine', text: `${POSITIONS[state.mGroup].label}s: production score (0-100, as on the Production tab) against ${against}, 0-100 with 50 = average, rank 1st = best. Edge = his score minus that grade (${MATCHUP.playerEdgeWords.map(([n, w]) => `${w} ${n >= 0 ? '+' : ''}${n} or more`).join(', ')}, else ${MATCHUP.playerFallbackWord.toLowerCase()}). Tags: this week's practice and game status.${rushers ? ' Projected sacks = his pressures per game × the opposing line\'s pressure rate allowed against the league\'s × the league\'s sacks per defender pressure × the opposing QB\'s pressure-to-sack against the league\'s (shrunk toward average on few pressures). The check line is the sack rate the offense actually allows; OL tags are its line starters ruled out or on a reserve list (flagged, not in the number).' : ''} Tap a name for the player, a team for its page.` }),
   ]);
 }
 
@@ -1450,22 +1612,22 @@ function footer(): HTMLElement {
 function draw(): void {
   const team = state.team ? teams.get(state.team) : undefined;
   const profile = state.player ? profiles.get(state.player) : undefined;
-  const tabs = (['week', 'value', 'players', 'office', 'moves'] as const).map((v) => el('button', {
+  const tabs = SCREENS.filter((x) => x.key !== 'week' || data.thisWeek).map(({ key: v, label }) => el('button', {
     className: `tab${state.view === v ? ' on' : ''}`,
-    text: v === 'week' ? THIS_WEEK.label : v === 'value' ? 'Value' : v === 'players' ? 'Production' : v === 'office' ? 'Front office' : 'Moves',
+    text: label,
     attrs: { 'aria-pressed': String(state.view === v), 'data-view': v },
     onClick: () => { state.view = v; draw(); },
   }));
   render(el('div', { className: `shell${state.compare.length && !state.comparing ? ' with-bar' : ''}` }, [
     el('header', { className: 'top' }, [
       el('div', { className: 'brand' }, [
-        el('h1', { text: 'Roster Grader' }),
+        el('h1', { text: host.title ?? BRAND.title }),
         el('p', { className: 'asof', text: `${data.season} season · through week ${data.throughWeek} · data as of ${fmtDate(data.dataAsOf)}` }),
       ]),
       el('nav', { className: 'tabs' }, tabs),
     ]),
     data.sample ? el('p', { className: 'banner', text: 'Sample data (weeks 1-2 of 2026): the nightly refresh has not run yet.' }) : null,
-    el('main', {}, [state.view === 'week' ? weekView() : state.view === 'value' ? valueView() : state.view === 'players' ? playersView() : state.view === 'office' ? officeView() : movesView(), footer()]),
+    el('main', {}, [state.view === 'week' ? weekView() : state.view === 'players' ? playersView() : state.view === 'teams' ? teamsView() : moneyView(), footer()]),
     team ? teamSheet(team) : null,
     profile && !state.comparing ? playerSheet(profile) : null,
     state.comparing ? compareSheet() : null,
@@ -1490,8 +1652,8 @@ const fromRoute = /^team-([\w-]{1,24})$/.exec(route)?.[1];
 const routeTeam = fromRoute ? data.teams.find((t) => t.team.toLowerCase() === fromRoute.toLowerCase())?.team : undefined;
 if (routeTeam) {
   state.team = routeTeam;
-  state.view = 'office';
-  state.officeView = 'board';
+  state.view = 'teams';
+  state.teamsView = 'grades';
 }
 const playerRoute = /^player-([\w-]{1,24})$/.exec(route)?.[1];
 if (playerRoute && profiles.has(playerRoute)) {

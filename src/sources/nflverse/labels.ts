@@ -34,3 +34,6 @@ export const NFLVERSE_LABELS: SourceLabels = {
     'Draft pick values: “NFL Draft Value Chart” by Ben Baldwin, Open Source Football (opensourcefootball.com/posts/2023-02-23-nfl-draft-value-chart), licensed CC BY-NC 4.0 (creativecommons.org/licenses/by-nc/4.0). Changed: its surplus (% of cap per rookie season) is converted to dollars at the 2026 cap over 4 seasons, an unknown slot is valued mid-round, and a future pick one round later per draft away.',
   ],
 };
+
+/** The public page's title. */
+export const NFLVERSE_TITLE = 'NFL Data';

@@ -319,3 +319,16 @@
 .nfl-data .mp-cap { font-size: 10px; color: var(--muted); text-align: center; line-height: 1.15; }
 /* player page status tags: one row, left-aligned */
 .nfl-data .st-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+
+/* players table: name column pinned, rank + name + status tags; projected sacks on matchup rows */
+.nfl-data .ptable .pt-name { display: flex; align-items: flex-start; gap: 6px; width: 9.5em; white-space: normal; }
+.nfl-data .ptable .pt-rank { color: var(--muted); min-width: 1.6em; font-weight: 400; }
+.nfl-data .ptable .pt-who { display: flex; flex-direction: column; gap: 2px; }
+.nfl-data .ptable th .th-btn { font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; padding: 0; min-height: 0; }
+.nfl-data .ptable .grade { display: inline-block; min-width: 2.2em; text-align: center; border-radius: 6px; padding: 1px 4px; }
+.nfl-data button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; min-height: 0; text-align: left; }
+.nfl-data .p-name button.link { font-weight: inherit; }
+.nfl-data .player-head.with-sk { flex-wrap: wrap; }
+.nfl-data .sk-line { display: flex; flex-direction: column; gap: 2px; flex-basis: 100%; padding: 6px 0 0 calc(1.6em + 10px); border-top: 1px dashed var(--line); }
+.nfl-data .sk-ol { color: var(--sell); font-weight: 600; }
+.nfl-data .sk-proj { background: var(--accent); color: var(--accent-ink); }

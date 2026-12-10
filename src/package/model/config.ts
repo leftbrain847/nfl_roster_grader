@@ -698,6 +698,62 @@ export interface ThisWeekConfig {
 
 export const THIS_WEEK: ThisWeekConfig = { label: 'This week' };
 
+/**
+ * The screens, in tab order. Each player and each team opens its own page from any screen.
+ * - week: this week's matchups (player against the unit he faces first), red zone, personnel, practice, points allowed
+ * - players: one sortable table per position, with column sets (PLAYER_TABLE)
+ * - teams: unit grades and playoff odds, and moves
+ * - money: production and fantasy points per cap dollar, cap value by team
+ */
+export type Screen = 'week' | 'players' | 'teams' | 'money';
+export const SCREENS: { key: Screen; label: string }[] = [
+  { key: 'week', label: 'This week' },
+  { key: 'players', label: 'Players' },
+  { key: 'teams', label: 'Teams' },
+  { key: 'money', label: 'Money' },
+];
+/** The header's title when the host gives none (NflDataHost.title); no league or source named, the host does that. */
+export const BRAND = { title: 'Football Data' };
+
+/**
+ * Players table: every ranked player at a position in one table, sortable on any column. A column set picks which
+ * columns show; a host (a game, say) can add its own set (attributes) without touching the views. `stats` stands for
+ * the position's own production stats (POSITIONS[group].weights). Columns with no number for a player show "-".
+ */
+export type PlayerColumnKey =
+  | 'score' | 'stats' | 'games' | 'snapPct'
+  | 'ppr' | 'pprPerGame' | 'pprRank'
+  | 'capHit' | 'worth' | 'surplus' | 'apy' | 'lastYear';
+
+export interface PlayerColumnDef { label: string; title: string; decimals: number; lowerIsBetter?: boolean }
+
+export interface PlayerTableConfig {
+  sets: Record<string, { label: string; columns: PlayerColumnKey[]; sort: PlayerColumnKey | 'stats' }>;
+  defaultSet: string;
+  columns: Record<Exclude<PlayerColumnKey, 'stats'>, PlayerColumnDef>;
+}
+
+export const PLAYER_TABLE: PlayerTableConfig = {
+  sets: {
+    production: { label: 'Production', columns: ['score', 'stats', 'games', 'snapPct'], sort: 'score' },
+    fantasy: { label: 'Fantasy (PPR)', columns: ['pprPerGame', 'pprRank', 'ppr', 'games', 'score'], sort: 'pprPerGame' },
+    value: { label: 'Value', columns: ['surplus', 'worth', 'capHit', 'apy', 'lastYear', 'score'], sort: 'surplus' },
+  },
+  defaultSet: 'production',
+  columns: {
+    score: { label: 'Score', title: 'Production score, 0-100 percentile at the position', decimals: 0 },
+    games: { label: 'G', title: 'Games played', decimals: 0 },
+    snapPct: { label: 'Snap%', title: 'Average share of his side\'s snaps in games played', decimals: 0 },
+    ppr: { label: 'PPR', title: 'Fantasy points this season (PPR)', decimals: 1 },
+    pprPerGame: { label: 'PPR/G', title: 'Fantasy points per game played (PPR)', decimals: 1 },
+    pprRank: { label: 'PPR rank', title: 'Rank at the position by PPR points per game, among the players listed league-wide', decimals: 0, lowerIsBetter: true },
+    capHit: { label: 'Cap hit', title: 'This season\'s cap hit, $M', decimals: 1, lowerIsBetter: true },
+    worth: { label: 'Worth', title: 'What his production is worth: the cap hit at the same percentile of pay at his position, $M', decimals: 1 },
+    surplus: { label: 'Surplus', title: 'Worth minus cap hit, $M', decimals: 1 },
+    apy: { label: 'APY', title: 'Average per year of his contract, $M', decimals: 1, lowerIsBetter: true },
+    lastYear: { label: 'Thru', title: 'Last season of his contract', decimals: 0 },
+  },
+};
 
 export type FantasyPos = 'QB' | 'RB' | 'WR' | 'TE';
 
