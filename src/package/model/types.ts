@@ -800,6 +800,14 @@ export interface MatchupPlayer {
   status: string | null;
   /** Pass rushers only (SACK_PROJECTION.groups): projected sacks against this opponent. */
   sacks?: SackProjection | null;
+  /** QBs, backs, receivers, tight ends (STAT_PROJECTION.columns): projected stat line against this opponent. */
+  line?: StatLine;
+}
+
+/** A projected stat line (props.ts): each stat's projection, his per-game average, and the defense's factor. */
+export interface StatLine {
+  games: number;
+  stats: { label: string; title: string; proj: number; avg: number; factor: number }[];
 }
 
 /** A pass rusher's projected sacks this week (sacks.ts). Rates in %, per-game figures in sacks or pressures. */

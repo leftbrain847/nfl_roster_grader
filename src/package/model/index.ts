@@ -23,6 +23,7 @@ import { buildPersonnel } from './personnel.ts';
 import { playerStatuses, practiceReport } from './practice.ts';
 import { buildMatchups, matchupPlayers } from './matchups.ts';
 import { projectSacks, sackContext } from './sacks.ts';
+import { projectLine, propContext } from './props.ts';
 import { teamSchedules } from './schedule.ts';
 import type { ModelInputs, ModelOutput, SourceStatus, TeamResult } from './types.ts';
 
@@ -137,7 +138,8 @@ export function buildModel(inp: ModelInputs, opts: BuildOptions): ModelOutput {
   };
   const matchups = buildMatchups(inp.games, week, { ...parts, teams: results });
   const sackCtx = sackContext(inp, parts.practice);
-  const thisWeek = { week, ...parts, matchups, matchupPlayers: matchupPlayers(matchups, players, results, parts.practice, MATCHUP, (p, opp) => projectSacks(p, opp, sackCtx)) };
+  const propCtx = propContext(inp.playerWeeks);
+  const thisWeek = { week, ...parts, matchups, matchupPlayers: matchupPlayers(matchups, players, results, parts.practice, MATCHUP, (p, opp) => projectSacks(p, opp, sackCtx), (p, opp) => projectLine(p, opp, propCtx)) };
   const modes: RankingMode[] = ratingsCfg.enabled && inp.ratings ? ['production', 'ratings', 'composite'] : ['production'];
   return {
     schemaVersion: 1,

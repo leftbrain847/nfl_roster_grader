@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { GAME_LOG, STAT_PROJECTION } from '../src/package/model/config.ts';
+import { projectLine, propContext } from '../src/package/model/props.ts';
+import type { PlayerResult, PlayerWeek } from '../src/package/model/types.ts';
+
+// SKILL columns: Car, RuYd, RuTD, Tgt, Rec, ReYd, ReTD, EPA, PPR
+const row = (p: string, pos: string, t: string, opp: string, g: string, ruYd: number, reYd: number, reTd = 0): PlayerWeek =>
+  ({ p, name: p, pos, kind: 'SKILL', t, opp, g, wk: 1, v: [10, ruYd, 0, 5, 4, reYd, reTd, 0, 0] });
+const weeks: PlayerWeek[] = [
+  // the receiver: 100 receiving yards a game over two games
+  row('W', 'WR', 'AAA', 'XXX', 'g1', 0, 80), row('W', 'WR', 'AAA', 'YYY', 'g2', 0, 120),
+  // what XXX and YYY allowed to receivers in other games; ZZZ allows a lot more
+  row('o1', 'WR', 'BBB', 'XXX', 'g3', 0, 150), row('o2', 'WR', 'CCC', 'YYY', 'g4', 0, 150),
+  row('o3', 'WR', 'DDD', 'ZZZ', 'g5', 0, 400), row('o4', 'WR', 'EEE', 'ZZZ', 'g6', 0, 400),
+  // a back, against ZZZ: receiving yards by backs don't count against what ZZZ allows to receivers
+  row('R', 'RB', 'FFF', 'ZZZ', 'g5', 90, 30),
+];
+const wr = { id: 'W', group: 'WR' } as PlayerResult;
+const yds = (line: ReturnType<typeof projectLine>) => line?.stats.find((s) => s.title === 'Receiving yards');
+
+describe('projected stat lines', () => {
+  const ctx = propContext(weeks);
+
+  it('his per-game average over the games he played', () => {
+    expect(yds(projectLine(wr, 'XXX', ctx))?.avg).toBe(100);
+    expect(projectLine(wr, 'XXX', ctx)?.games).toBe(2);
+  });
+
+  it('a defense that allows more to his position raises the projection, one that allows less lowers it', () => {
+    const vsZ = yds(projectLine(wr, 'ZZZ', ctx))!;
+    const vsX = yds(projectLine(wr, 'XXX', ctx))!;
+    expect(vsZ.factor).toBeGreaterThan(1);
+    expect(vsX.factor).toBeLessThan(1);
+    expect(vsZ.proj).toBeGreaterThan(vsX.proj);
+  });
+
+  it('the factor is shrunk toward 1 by the prior (exact formula)', () => {
+    // league: receivers' receiving yards per team-game = (80+120+150+150+400+400) / 6 team-games (XXX 2, YYY 2, ZZZ 2)
+    const l = 1300 / 6;
+    const k = Math.max(STAT_PROJECTION.priorGames, STAT_PROJECTION.priorEvents / l);
+    const f = (800 + k * l) / ((2 + k) * l);
+    expect(yds(projectLine(wr, 'ZZZ', ctx))!.factor).toBeCloseTo(f, 2);
+    expect(yds(projectLine(wr, 'ZZZ', ctx))!.proj).toBeCloseTo(100 * f, 0);
+  });
+
+  it('rare stats are shrunk harder', () => {
+    const many = [...weeks, row('o5', 'WR', 'GGG', 'ZZZ', 'g7', 0, 0, 2)];
+    const c = propContext(many);
+    const td = projectLine(wr, 'ZZZ', c)!.stats.find((s) => s.title === 'Receiving touchdowns')!;
+    // ZZZ allowed 2 receiving TDs in 3 games and nobody else allowed any, yet the factor stays modest
+    expect(td.factor).toBeLessThan(3);
+  });
+
+  it('columns follow the config for the position; other positions get no line', () => {
+    expect(projectLine(wr, 'XXX', ctx)!.stats.map((s) => s.title)).toEqual(STAT_PROJECTION.columns.WR);
+    expect(projectLine({ id: 'W', group: 'CB' } as PlayerResult, 'XXX', ctx)).toBeNull();
+    expect(GAME_LOG.columns.SKILL.some((c) => c.title === 'Receiving yards')).toBe(true);
+  });
+
+  it('a defense with no data leaves his average as is', () => {
+    expect(yds(projectLine(wr, 'NONE', ctx))!.factor).toBe(1);
+  });
+});

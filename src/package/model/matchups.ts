@@ -3,7 +3,7 @@
  * week parts, so it adds no data of its own. */
 import { FANTASY_ALLOWED, MATCHUP, type MatchupConfig } from './config.ts';
 import { opportunities, share } from './redZone.ts';
-import type { FantasyAllowed, Game, Matchup, MatchupPlayer, MatchupSide, PlayerResult, Personnel, PracticeReport, RedZoneUsage, SackProjection, TeamResult, UnitClash, UnitResult } from './types.ts';
+import type { FantasyAllowed, Game, Matchup, MatchupPlayer, MatchupSide, PlayerResult, Personnel, PracticeReport, RedZoneUsage, SackProjection, StatLine, TeamResult, UnitClash, UnitResult } from './types.ts';
 
 export function edgeWord(edge: number, cfg: MatchupConfig = MATCHUP): string {
   for (const [min, word] of cfg.edgeWords) if (edge >= min) return word;
@@ -69,6 +69,7 @@ export function buildMatchups(games: Game[], week: number, parts: Parts, cfg: Ma
 
 /** Only pass rushers carry the field. */
 const withSacks = (x: SackProjection | null): { sacks?: SackProjection } => (x ? { sacks: x } : {});
+const withLine = (x: StatLine | null): { line?: StatLine } => (x ? { line: x } : {});
 
 export function playerEdgeWord(edge: number, cfg: MatchupConfig = MATCHUP): string {
   for (const [min, word] of cfg.playerEdgeWords) if (edge >= min) return word;
@@ -79,6 +80,7 @@ export function playerEdgeWord(edge: number, cfg: MatchupConfig = MATCHUP): stri
 export function matchupPlayers(
   matchups: Matchup[], players: PlayerResult[], teams: TeamResult[], practice: PracticeReport | undefined, cfg: MatchupConfig = MATCHUP,
   sacks?: (p: PlayerResult, opp: string) => SackProjection | null,
+  line?: (p: PlayerResult, opp: string) => StatLine | null,
 ): MatchupPlayer[] {
   const byTeam = new Map(teams.map((t) => [t.team, t]));
   const games = new Map<string, { id: string; opp: string }>();
@@ -103,6 +105,7 @@ export function matchupPlayers(
       edge, word: edge === null ? null : playerEdgeWord(edge, cfg),
       status: status.get(p.id) ?? null,
       ...withSacks(sacks?.(p, g.opp) ?? null),
+      ...withLine(line?.(p, g.opp) ?? null),
     });
   }
   return out.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));

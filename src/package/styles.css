@@ -343,3 +343,8 @@
 .nfl-data .st-green { color: var(--buy); }
 .nfl-data .tb-pill { margin-left: 8px; display: inline-block; vertical-align: middle; }
 .nfl-data .tb-pill .pill { font-size: 11px; padding: 1px 8px; }
+/* projection table: the projected number, the defense's factor under it */
+.nfl-data .proj .pj-val { display: block; font-weight: 700; }
+.nfl-data .proj .pj-f { display: block; font-size: 11px; color: var(--muted); }
+.nfl-data .proj .pj-f.up { color: var(--buy); }
+.nfl-data .proj .pj-f.down { color: var(--sell); }

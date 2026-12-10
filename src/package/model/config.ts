@@ -1091,6 +1091,35 @@ export const SACK_PROJECTION: SackProjectionConfig = {
   rateDecimals: 1,
 };
 
+/**
+ * Projected stat lines for QBs, backs, receivers and tight ends this week (props.ts), the same idea as projected
+ * sacks: his per-game average x what this defense allows to his position per game, against the league's. The defense's
+ * factor is shrunk toward 1 as if it had `priorGames` extra league-average games, or as many as it takes to hold
+ * `priorEvents` league-average events if that's more (touchdowns and interceptions are rare: a few would swing them).
+ * Columns by position, by game-log column title (GAME_LOG); the first is the default sort. Per-game averages count
+ * only the games he played. Not adjusted for the offenses a defense faced (fantasy points allowed is), nor for injuries.
+ */
+export interface StatProjectionConfig {
+  columns: Partial<Record<PositionGroup, string[]>>;
+  priorGames: number;
+  priorEvents: number;
+  decimals: number;
+  factorDecimals: number;
+}
+
+export const STAT_PROJECTION: StatProjectionConfig = {
+  columns: {
+    QB: ['Passing yards', 'Completions', 'Pass attempts', 'Passing touchdowns', 'Interceptions thrown', 'Carries', 'Rushing yards', 'Rushing touchdowns'],
+    RB: ['Rushing yards', 'Carries', 'Rushing touchdowns', 'Receptions', 'Receiving yards', 'Targets', 'Receiving touchdowns'],
+    WR: ['Receiving yards', 'Receptions', 'Targets', 'Receiving touchdowns', 'Rushing yards'],
+    TE: ['Receiving yards', 'Receptions', 'Targets', 'Receiving touchdowns'],
+  },
+  priorGames: 4,
+  priorEvents: 8,
+  decimals: 1,
+  factorDecimals: 2,
+};
+
 export const MATCHUP: MatchupConfig = {
   edgeWords: [[20, 'Big edge offense'], [8, 'Edge offense'], [-8, 'Even'], [-20, 'Edge defense']],
   fallbackWord: 'Big edge defense',
