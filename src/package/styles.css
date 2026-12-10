@@ -16,6 +16,7 @@
   --sell: var(--nfl-sell, #b23a2c);
   --sell-bg: var(--nfl-sell-bg, #f8e0dc);
   --pat: var(--nfl-pat, #8a6410);
+  --warn: var(--nfl-warn, #c45500);
   --pat-bg: var(--nfl-pat-bg, #f6ebcf);
   --g1: var(--nfl-g1, #d9534a);
   --g2: var(--nfl-g2, #e9a097);
@@ -52,6 +53,7 @@
     --sell: var(--nfl-sell, #ff9384);
     --sell-bg: var(--nfl-sell-bg, #3d1d19);
     --pat: var(--nfl-pat, #e9c46a);
+    --warn: var(--nfl-warn, #ffad5c);
     --pat-bg: var(--nfl-pat-bg, #3a3015);
     --g1: var(--nfl-g1, #b8433b);
     --g2: var(--nfl-g2, #7a4540);
@@ -77,6 +79,7 @@
   --sell: var(--nfl-sell, #ff9384);
   --sell-bg: var(--nfl-sell-bg, #3d1d19);
   --pat: var(--nfl-pat, #e9c46a);
+  --warn: var(--nfl-warn, #ffad5c);
   --pat-bg: var(--nfl-pat-bg, #3a3015);
   --g1: var(--nfl-g1, #b8433b);
   --g2: var(--nfl-g2, #7a4540);
@@ -319,3 +322,38 @@
 .nfl-data .mp-cap { font-size: 10px; color: var(--muted); text-align: center; line-height: 1.15; }
 /* player page status tags: one row, left-aligned */
 .nfl-data .st-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+
+/* players table: name column pinned, rank + name + status tags; projected sacks on matchup rows */
+.nfl-data .ptable .pt-name { display: flex; align-items: flex-start; gap: 6px; width: 9.5em; white-space: normal; }
+.nfl-data .ptable .pt-rank { color: var(--muted); min-width: 1.6em; font-weight: 400; }
+.nfl-data .ptable .pt-who { display: flex; flex-direction: column; gap: 2px; }
+.nfl-data .ptable th .th-btn { font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; padding: 0; min-height: 0; }
+.nfl-data .ptable .grade { display: inline-block; min-width: 2.2em; text-align: center; border-radius: 6px; padding: 1px 4px; }
+.nfl-data button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; min-height: 0; text-align: left; }
+.nfl-data .p-name button.link { font-weight: inherit; }
+.nfl-data .player-head.with-sk { flex-wrap: wrap; }
+.nfl-data .sk-line { display: flex; flex-direction: column; gap: 2px; flex-basis: 100%; padding: 6px 0 0 calc(1.6em + 10px); border-top: 1px dashed var(--line); }
+.nfl-data .sk-ol { color: var(--sell); font-weight: 600; }
+.nfl-data .sk-proj { background: var(--accent); color: var(--accent-ink); }
+
+/* status beside a name: red out / did not practice, orange limited or questionable, green full */
+.nfl-data .st-mark { display: inline-flex; flex-wrap: wrap; gap: 0 6px; margin-left: 6px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; text-decoration: none; vertical-align: baseline; }
+.nfl-data .st-red { color: var(--sell); }
+.nfl-data .st-orange { color: var(--warn); }
+.nfl-data .st-green { color: var(--buy); }
+.nfl-data .tb-pill { margin-left: 8px; display: inline-block; vertical-align: middle; }
+.nfl-data .tb-pill .pill { font-size: 11px; padding: 1px 8px; }
+/* projection table: the projected number, the defense's factor under it */
+.nfl-data .proj .pj-val { display: block; font-weight: 700; }
+.nfl-data .proj .pj-f { display: block; font-size: 11px; color: var(--muted); }
+.nfl-data .proj .pj-f.up { color: var(--buy); }
+.nfl-data .proj .pj-f.down { color: var(--sell); }
+.nfl-data .blurb { background: var(--surface); border-radius: var(--radius); padding: 8px 12px; margin: 8px 0; }
+.nfl-data .blurb summary { cursor: pointer; font-weight: 700; color: var(--accent); min-height: 32px; display: flex; align-items: center; }
+.nfl-data .blurb[open] summary { margin-bottom: 6px; }
+.nfl-data .blurb p { margin: 0 0 6px; }
+.nfl-data .blurb p:last-child { margin-bottom: 0; }
+.nfl-data .m-edges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; }
+.nfl-data .m-off { font-size: 12px; font-weight: 700; min-width: 3.6em; color: var(--muted); }
+.nfl-data .d-tag.e-big-o { background: var(--buy); color: var(--surface); }
+.nfl-data .d-tag.e-big-d { background: var(--sell); color: var(--surface); }

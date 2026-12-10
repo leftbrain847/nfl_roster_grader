@@ -444,6 +444,8 @@ export interface LogColumn {
   /** Spoken name, for the column's tooltip and screen readers. */
   title: string;
   decimals: number;
+  /** A stable name for a column other views read (the Players table finds PPR by it; keyed columns stay out of basic stats). */
+  key?: 'ppr' | 'epa';
 }
 
 export interface GameLogConfig {
@@ -469,8 +471,8 @@ export const GAME_LOG: GameLogConfig = {
       { label: 'Car', title: 'Carries', decimals: 0 },
       { label: 'RuYd', title: 'Rushing yards', decimals: 0 },
       { label: 'RuTD', title: 'Rushing touchdowns', decimals: 0 },
-      { label: 'EPA', title: 'Expected points added, passing plus rushing', decimals: 1 },
-      { label: 'PPR', title: 'Fantasy points (PPR scoring)', decimals: 1 },
+      { label: 'EPA', title: 'Expected points added, passing plus rushing', decimals: 1, key: 'epa' },
+      { label: 'PPR', title: 'Fantasy points (PPR scoring)', decimals: 1, key: 'ppr' },
     ],
     SKILL: [
       { label: 'Car', title: 'Carries', decimals: 0 },
@@ -480,8 +482,8 @@ export const GAME_LOG: GameLogConfig = {
       { label: 'Rec', title: 'Receptions', decimals: 0 },
       { label: 'ReYd', title: 'Receiving yards', decimals: 0 },
       { label: 'ReTD', title: 'Receiving touchdowns', decimals: 0 },
-      { label: 'EPA', title: 'Expected points added, rushing plus receiving', decimals: 1 },
-      { label: 'PPR', title: 'Fantasy points (PPR scoring)', decimals: 1 },
+      { label: 'EPA', title: 'Expected points added, rushing plus receiving', decimals: 1, key: 'epa' },
+      { label: 'PPR', title: 'Fantasy points (PPR scoring)', decimals: 1, key: 'ppr' },
     ],
     DEF: [
       { label: 'Tkl', title: 'Tackles, solo and assisted', decimals: 0 },
@@ -697,6 +699,135 @@ export interface ThisWeekConfig {
 }
 
 export const THIS_WEEK: ThisWeekConfig = { label: 'This week' };
+
+/**
+ * The screens, in tab order. Each player and each team opens its own page from any screen.
+ * - week: this week's matchups (player against the unit he faces first), red zone, personnel, practice, points allowed
+ * - stats: players or teams in one sortable table, basic or advanced (and fantasy for players): PLAYER_TABLE, TEAM_TABLE
+ * - office: the front office: cap value by team, contract value, the trade board, moves
+ */
+export type Screen = 'week' | 'stats' | 'office';
+export const SCREENS: { key: Screen; label: string }[] = [
+  { key: 'week', label: 'This week' },
+  { key: 'stats', label: 'Stats' },
+  { key: 'office', label: 'Front office' },
+];
+
+/** Which game log a position's basic stats come from. */
+export const LOG_KIND_BY_GROUP: Record<PositionGroup, LogKind> = {
+  QB: 'QB', RB: 'SKILL', WR: 'SKILL', TE: 'SKILL', EDGE: 'DEF', IDL: 'DEF', LB: 'DEF', CB: 'DEF', S: 'DEF',
+};
+
+/**
+ * Basic stats per position, by game-log column title: which columns lead (the rest follow in log order) and which one
+ * the table opens sorted on (highest first; a lower-is-better column opens lowest first).
+ */
+export const PLAYER_BASIC: { lead: Partial<Record<PositionGroup, string[]>>; sort: Record<PositionGroup, string>; lowerIsBetter: string[] } = {
+  lowerIsBetter: ['Interceptions thrown', 'Sacks taken'],
+  lead: {
+    WR: ['Targets', 'Receptions', 'Receiving yards', 'Receiving touchdowns'],
+    TE: ['Targets', 'Receptions', 'Receiving yards', 'Receiving touchdowns'],
+    EDGE: ['Sacks', 'Quarterback hits', 'Tackles for loss'],
+    IDL: ['Sacks', 'Quarterback hits', 'Tackles for loss'],
+    CB: ['Passes defended', 'Interceptions'],
+    S: ['Tackles, solo and assisted', 'Passes defended', 'Interceptions'],
+  },
+  sort: {
+    QB: 'Passing yards', RB: 'Rushing yards', WR: 'Receiving yards', TE: 'Receiving yards',
+    EDGE: 'Sacks', IDL: 'Sacks', LB: 'Tackles, solo and assisted', CB: 'Passes defended', S: 'Tackles, solo and assisted',
+  },
+};
+
+/**
+ * Players table: every ranked player at a position in one table, sortable on any column. A column set picks which
+ * columns show; a host (a game, say) can add its own set (attributes) without touching the views. Tokens:
+ * `log` = the position's game-log totals (GAME_LOG columns without a key: yards, touchdowns, sacks, tackles...),
+ * `stats` = the position's production stats (POSITIONS[group].weights). Columns with no number show "-".
+ * `stats` lists the sets on the Stats screen (the first is the default); `office` the one Front office uses.
+ */
+export type PlayerColumnKey =
+  | 'score' | 'stats' | 'log' | 'games' | 'snapPct'
+  | 'ppr' | 'pprPerGame' | 'pprRank'
+  | 'capHit' | 'worth' | 'surplus' | 'apy' | 'lastYear';
+
+export interface PlayerColumnDef { label: string; title: string; decimals: number; lowerIsBetter?: boolean }
+
+export interface PlayerTableConfig {
+  sets: Record<string, { label: string; columns: PlayerColumnKey[]; sort: PlayerColumnKey | 'stats' | 'log' }>;
+  stats: string[];
+  office: string;
+  columns: Record<Exclude<PlayerColumnKey, 'stats' | 'log'>, PlayerColumnDef>;
+}
+
+export const PLAYER_TABLE: PlayerTableConfig = {
+  sets: {
+    basic: { label: 'Basic', columns: ['games', 'log', 'snapPct'], sort: 'log' },
+    advanced: { label: 'Advanced', columns: ['score', 'stats', 'games'], sort: 'score' },
+    fantasy: { label: 'Fantasy (PPR)', columns: ['pprPerGame', 'pprRank', 'ppr', 'games', 'score'], sort: 'pprPerGame' },
+    value: { label: 'Contract value', columns: ['surplus', 'worth', 'capHit', 'apy', 'lastYear', 'score'], sort: 'surplus' },
+  },
+  stats: ['basic', 'advanced', 'fantasy'],
+  office: 'value',
+  columns: {
+    score: { label: 'Score', title: 'Production score, 0-100 percentile at the position', decimals: 0 },
+    games: { label: 'G', title: 'Games played', decimals: 0 },
+    snapPct: { label: 'Snap%', title: 'Average share of his side\'s snaps in games played', decimals: 0 },
+    ppr: { label: 'PPR', title: 'Fantasy points this season (PPR)', decimals: 1 },
+    pprPerGame: { label: 'PPR/G', title: 'Fantasy points per game played (PPR)', decimals: 1 },
+    pprRank: { label: 'PPR rank', title: 'Rank at the position by PPR points per game, among the players listed league-wide', decimals: 0, lowerIsBetter: true },
+    capHit: { label: 'Cap hit', title: 'This season\'s cap hit, $M', decimals: 1, lowerIsBetter: true },
+    worth: { label: 'Worth', title: 'What his production is worth: the cap hit at the same percentile of pay at his position, $M', decimals: 1 },
+    surplus: { label: 'Surplus', title: 'Worth minus cap hit, $M', decimals: 1 },
+    apy: { label: 'APY', title: 'Average per year of his contract, $M', decimals: 1, lowerIsBetter: true },
+    lastYear: { label: 'Thru', title: 'Last season of his contract', decimals: 0 },
+  },
+};
+
+/**
+ * Teams table on the Stats screen. Tokens: `game` = the per-game team stats (TEAM_SCHEDULE.stats averages),
+ * `units` = the four unit grades, `line` = the offensive line grades. The first set is the default.
+ */
+export type TeamColumnKey = 'record' | 'odds' | 'pointDiff' | 'game' | 'units' | 'line' | 'epaO' | 'epaD' | 'strength' | 'schedLeft';
+
+export interface TeamTableConfig {
+  /** Per-game team stats (TEAM_SCHEDULE.stats titles) where less is better. */
+  lowerIsBetterGame: string[];
+  sets: Record<string, { label: string; columns: TeamColumnKey[]; sort: TeamColumnKey }>;
+  columns: Record<Exclude<TeamColumnKey, 'game' | 'units' | 'line'>, PlayerColumnDef>;
+}
+
+export const TEAM_TABLE: TeamTableConfig = {
+  lowerIsBetterGame: ['Sacks allowed', 'Interceptions thrown', 'Passing yards allowed', 'Rushing yards allowed'],
+  sets: {
+    basic: { label: 'Basic', columns: ['record', 'pointDiff', 'game', 'odds'], sort: 'pointDiff' },
+    advanced: { label: 'Advanced', columns: ['odds', 'strength', 'units', 'line', 'epaO', 'epaD', 'schedLeft'], sort: 'strength' },
+  },
+  columns: {
+    record: { label: 'W', title: 'Wins (record beside the team)', decimals: 0 },
+    odds: { label: 'Playoff%', title: 'Playoff odds from simulating the rest of the season (rough sim)', decimals: 0 },
+    pointDiff: { label: 'Pt diff/G', title: 'Point differential per game', decimals: 1 },
+    epaO: { label: 'EPA O', title: 'Offense EPA per play, garbage time removed', decimals: 2 },
+    epaD: { label: 'EPA D', title: 'EPA per play allowed by the defense (lower is better)', decimals: 2, lowerIsBetter: true },
+    strength: { label: 'Strength', title: 'Points per game better than an average team (adjusted EPA and point differential, regressed)', decimals: 1 },
+    schedLeft: { label: 'Sched left', title: 'Rank of the schedule left: 1 = hardest', decimals: 0, lowerIsBetter: true },
+  },
+};
+
+/** Trade board (Front office): how many target or chip names each team's line lists. */
+export const TRADE_BOARD = { names: 3 };
+
+/**
+ * Status words beside a player's name, by colour (the contract's own words for practice and game status; any other
+ * word, such as a reserve list, shows red).
+ */
+export const STATUS_MARK = {
+  red: ['Out', 'DNP'],
+  orange: ['Doubtful', 'Questionable', 'Limited'],
+  green: ['Full'],
+};
+
+/** The header's title when the host gives none (NflDataHost.title); no league or source named, the host does that. */
+export const BRAND = { title: 'Football Data' };
 
 
 export type FantasyPos = 'QB' | 'RB' | 'WR' | 'TE';
@@ -958,6 +1089,45 @@ export const SACK_PROJECTION: SackProjectionConfig = {
   minDefRows: 8,
   decimals: 2,
   rateDecimals: 1,
+};
+
+/**
+ * Projected stat lines for every position this week (props.ts): his per-game average x what this week's opponent
+ * gives up per game to his position group, against the league's. For an offensive player that's what the defense
+ * allows (receivers' yards against it); for a defender, what the offense gives up to defenders at his position
+ * (sacks, tackles, interceptions by edge rushers against it). Pass rushers also keep projected sacks (SACK_PROJECTION). The defense's
+ * factor is shrunk toward 1 as if it had `priorGames` extra league-average games, or as many as it takes to hold
+ * `priorEvents` league-average events if that's more (touchdowns and interceptions are rare: a few would swing them).
+ * Columns by position, by game-log column title (GAME_LOG); the first is the default sort. Per-game averages count
+ * only the games he played. Not adjusted for the offenses a defense faced (fantasy points allowed is), nor for injuries.
+ */
+export interface StatProjectionConfig {
+  columns: Partial<Record<PositionGroup, string[]>>;
+  extraPositions: Record<string, PositionGroup>;
+  priorGames: number;
+  priorEvents: number;
+  decimals: number;
+  factorDecimals: number;
+}
+
+export const STAT_PROJECTION: StatProjectionConfig = {
+  columns: {
+    QB: ['Passing yards', 'Completions', 'Pass attempts', 'Passing touchdowns', 'Interceptions thrown', 'Carries', 'Rushing yards', 'Rushing touchdowns'],
+    RB: ['Rushing yards', 'Carries', 'Rushing touchdowns', 'Receptions', 'Receiving yards', 'Targets', 'Receiving touchdowns'],
+    WR: ['Receiving yards', 'Receptions', 'Targets', 'Receiving touchdowns', 'Rushing yards'],
+    TE: ['Receiving yards', 'Receptions', 'Targets', 'Receiving touchdowns'],
+    EDGE: ['Sacks', 'Quarterback hits', 'Tackles for loss', 'Tackles, solo and assisted', 'Forced fumbles'],
+    IDL: ['Sacks', 'Quarterback hits', 'Tackles for loss', 'Tackles, solo and assisted', 'Forced fumbles'],
+    LB: ['Tackles, solo and assisted', 'Tackles for loss', 'Sacks', 'Passes defended', 'Interceptions'],
+    CB: ['Tackles, solo and assisted', 'Passes defended', 'Interceptions', 'Forced fumbles'],
+    S: ['Tackles, solo and assisted', 'Passes defended', 'Interceptions', 'Tackles for loss'],
+  },
+  /** Weekly position labels the depth chart map lacks, for defenders who aren't ranked (a ranked one uses his group). */
+  extraPositions: { DB: 'CB', DL: 'IDL' },
+  priorGames: 4,
+  priorEvents: 8,
+  decimals: 1,
+  factorDecimals: 2,
 };
 
 export const MATCHUP: MatchupConfig = {
