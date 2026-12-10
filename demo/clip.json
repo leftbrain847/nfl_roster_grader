@@ -3,10 +3,7 @@
   "selector": "#app",
   "steps": [
     {
-      "tap": ".tab[data-view=\"office\"]"
-    },
-    {
-      "tap": ".chip[data-sub=\"board\"]"
+      "tap": ".tab[data-view=\"stats\"]"
     },
     {
       "wait": 300
@@ -15,25 +12,25 @@
       "start": true
     },
     {
-      "wait": 500
+      "wait": 600
     },
     {
-      "tap": "tr.team-row[data-verdict=\"buy\"] >> nth=0"
+      "tap": ".chip[data-sub=\"cols-advanced\"]"
     },
     {
-      "wait": 2300
+      "wait": 1500
     },
     {
-      "tap": ".sheet .close"
+      "tap": ".chip[data-sub=\"side-teams\"]"
     },
     {
-      "wait": 300
+      "wait": 1500
     },
     {
-      "tap": "tr.team-row[data-verdict=\"buy\"] >> nth=1"
+      "tap": ".ptable tbody tr >> nth=0 >> button.link"
     },
     {
-      "wait": 2500
+      "wait": 2400
     }
   ]
 }

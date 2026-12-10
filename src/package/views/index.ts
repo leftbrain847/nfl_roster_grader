@@ -1,16 +1,16 @@
 /**
  * NFL Data views as a component: `mountNflData(root, data, host)` draws the model's output into `root` and returns a
  * teardown. Screens (SCREENS): This week (each player against the unit he faces, with projected sacks for pass
- * rushers; game cards, red zone, personnel, practice, points allowed), Players (one sortable table per position with
- * column sets from PLAYER_TABLE), Teams (unit grades, odds and calls; moves) and Money (production and fantasy points
- * per cap dollar, cap value by team). Every player name opens his page and every team name its sheet. Everything it touches is inside `root` (plus one keydown listener on root's document for Escape, removed by
+ * rushers; game cards, red zone, personnel, practice, points allowed), Stats (players or teams in one sortable table,
+ * basic or advanced, plus fantasy for players: PLAYER_TABLE, TEAM_TABLE) and Front office (cap value by team, contract
+ * value, the trade board, moves). Every player name opens his page and every team name its sheet. Everything it touches is inside `root` (plus one keydown listener on root's document for Escape, removed by
  * the teardown); where the data came from is worded by `host.source`. Text goes in as text, never HTML.
  */
 import {
   ADJUST, GAME_LOG, MOVES, LINE, LINE_KEYS, LINE_TARGETS, PLAYOFF_SIM, TRADE_COST, POSITION_GROUPS, POSITIONS, STATS, UNIT_KEYS, UNITS, VALUE, VERDICT,
   type LineKey, type MoveKind, type PositionGroup, type RankingMode, type UnitKey, type Verdict,
   TEAM_SCHEDULE, FANTASY_ALLOWED, RED_ZONE, UNIT_METRICS, DEPTH, PERSONNEL, MATCHUP, COMPARE, type FantasyPos,
-  SCREENS, BRAND, PLAYER_TABLE, SACK_PROJECTION, STATUS_MARK, type Screen, type PlayerColumnKey, type StatKey,
+  SCREENS, BRAND, PLAYER_TABLE, TEAM_TABLE, LOG_KIND_BY_GROUP, SACK_PROJECTION, STATUS_MARK, TRADE_BOARD, PLAYER_BASIC, type TeamColumnKey, type Screen, type PlayerColumnKey, type StatKey,
 } from '../model/config.ts';
 import { buildComparison, comparable } from '../model/compare.ts';
 import { ordinal } from '../model/stats.ts';
@@ -42,22 +42,26 @@ root.classList.add('nfl-data');
 /** Moves listed at first; "Show more" adds this many again. */
 const MOVES_PAGE = 60;
 
-type SortKey = 'team' | 'verdict' | 'odds' | UnitKey;
 type View = Screen;
 
 const state = {
   /** Opens on This week (the current week's matchups) when the data has it. */
-  view: (data.thisWeek ? 'week' : 'players') as View,
-  teamsView: 'grades' as 'grades' | 'moves',
-  moneyView: 'production' as 'production' | 'fantasy' | 'cap',
-  /** Players table: column set, sort column (a column key or a stat key) and direction. */
-  colSet: PLAYER_TABLE.defaultSet,
+  view: (data.thisWeek ? 'week' : 'stats') as View,
+  /** Stats: players or teams, and the column set (PLAYER_TABLE.stats for players; TEAM_TABLE.sets for teams). */
+  statsSide: 'players' as 'players' | 'teams',
+  colSet: PLAYER_TABLE.stats[0] ?? 'basic',
+  teamSet: Object.keys(TEAM_TABLE.sets)[0] ?? 'basic',
+  /** Front office: cap value by team, contract value, the trade board, moves. */
+  officeView: 'cap' as 'cap' | 'contracts' | 'trades' | 'moves',
+  contractsKind: 'production' as 'production' | 'fantasy',
+  /** Table sorts: a column key (or stat:/log: key) and direction; '' = the set's default. */
   tSort: '' as string,
   tDesc: true,
-  sort: 'odds' as SortKey,
-  desc: true,
-  filter: 'all' as Verdict | 'all',
-  group: 'QB' as PositionGroup | 'OL',
+  teamSort: '' as string,
+  teamDesc: true,
+  /** Trade board: which calls to list. */
+  tradeFilter: 'all' as Verdict | 'all',
+  group: 'QB' as PositionGroup,
   /** Players screen: one team's players, or every team's. */
   prodTeam: 'all',
   mode: 'production' as RankingMode,
@@ -65,8 +69,6 @@ const state = {
   /** The open player page, on top of the team sheet if both are open. */
   player: null as string | null,
   query: '',
-  valuePos: 'All',
-  valueOrder: 'best' as 'best' | 'worst',
   rosterBudget: VALUE.roster.budgetsMillions[0] ?? 0,
   moveTeam: 'all',
   moveGroup: 'all',
@@ -153,80 +155,6 @@ function metricChips(): HTMLElement | null {
   if (!hasSeries) return null;
   return el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Grade units on' } }, (Object.keys(UNIT_METRICS) as (keyof typeof UNIT_METRICS)[]).map((m) =>
     chip(UNIT_METRICS[m].label, state.metric === m, () => { state.metric = m; draw(); }, `metric-${m}`)));
-}
-
-function sortedTeams(): TeamResult[] {
-  const list = data.teams.filter((t) => state.filter === 'all' || t.verdict === state.filter);
-  const val = (t: TeamResult): number | string => {
-    switch (state.sort) {
-      case 'team': return t.team;
-      case 'verdict': return VERDICT_ORDER[t.verdict] * 10 - t.playoffOdds;
-      case 'odds': return t.playoffOdds;
-      default: return unitOf(t, state.sort).grade;
-    }
-  };
-  return list.sort((a, b) => {
-    const x = val(a);
-    const y = val(b);
-    const c = typeof x === 'string' ? x.localeCompare(y as string) : x - (y as number);
-    return (state.desc ? -c : c) || a.team.localeCompare(b.team);
-  });
-}
-
-function header(key: SortKey, label: string, cls = ''): HTMLElement {
-  const active = state.sort === key;
-  return el('th', { className: `${cls}${active ? ' sorted' : ''}`, attrs: { scope: 'col', 'aria-sort': active ? (state.desc ? 'descending' : 'ascending') : 'none' } }, [
-    el('button', {
-      className: 'th-btn',
-      text: `${label}${active ? (state.desc ? ' ↓' : ' ↑') : ''}`,
-      onClick: () => {
-        if (state.sort === key) state.desc = !state.desc;
-        else {
-          state.sort = key;
-          state.desc = key !== 'team' && key !== 'verdict';
-        }
-        draw();
-      },
-    }),
-  ]);
-}
-
-function leagueView(): HTMLElement {
-  const filters = (['all', 'buy', 'stand pat', 'sell'] as const).map((f) => {
-    const n = f === 'all' ? data.teams.length : data.teams.filter((t) => t.verdict === f).length;
-    return el('button', {
-      className: `chip${state.filter === f ? ' on' : ''}`,
-      text: `${f === 'all' ? 'All' : VERDICT.labels[f]} ${n}`,
-      attrs: { 'aria-pressed': String(state.filter === f) },
-      onClick: () => {
-        state.filter = f;
-        draw();
-      },
-    });
-  });
-  const rows = sortedTeams().map((t) =>
-    el('tr', { className: 'team-row', attrs: { 'data-verdict': t.verdict, 'data-team': t.team, tabindex: '0' }, onClick: () => openTeam(t.team) }, [
-      el('th', { className: 'c-team', attrs: { scope: 'row' } }, [el('span', { className: 'abbr', text: t.team }), el('span', { className: 'rec', text: t.record })]),
-      el('td', { className: 'c-verdict' }, [verdictPill(t.verdict)]),
-      el('td', { className: 'c-odds num', text: pct(t.playoffOdds) }),
-      ...UNIT_KEYS.map((k) => el('td', { className: 'c-grade num' }, [el('span', { className: `grade ${band(unitOf(t, k).grade)}`, text: String(unitOf(t, k).grade) })])),
-    ]),
-  );
-  for (const r of rows) r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openTeam(r.dataset.team ?? ''); });
-  return el('section', { className: 'league' }, [
-    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Filter by verdict' } }, filters),
-    metricChips(),
-    el('div', { className: 'table-wrap' }, [
-      el('table', { className: 'board' }, [
-        el('thead', {}, [el('tr', {}, [
-          header('team', 'Team', 'c-team'), header('verdict', 'Call', 'c-verdict'), header('odds', 'Odds', 'c-odds'),
-          ...UNIT_KEYS.map((k) => header(k, UNITS[k].short, 'c-grade')),
-        ])]),
-        el('tbody', {}, rows),
-      ]),
-    ]),
-    el('p', { className: 'fine', text: `Grades are 0-100 (50 = league average) from opponent-adjusted ${state.metric === 'series' ? 'series success (share of plays in series that earned a first down or touchdown); the calls still come from EPA' : 'EPA per play'}. Call = buy, sell or stand pat at the trade deadline. Odds: ${PLAYOFF_SIM.label.toLowerCase()}. Tap a team for its sheet and trade targets.` }),
-  ]);
 }
 
 // ------------------------------------------------------------------ team sheet
@@ -437,23 +365,25 @@ function teamSheet(t: TeamResult): HTMLElement {
         el('button', { className: 'close', text: 'Close', onClick: closeTeam }),
       ]),
       el('div', { className: 'verdict-box' }, [
-        verdictPill(t.verdict),
-        el('p', { className: 'reason', text: t.reason }),
         el('dl', { className: 'facts' }, [
           el('div', {}, [el('dt', { text: PLAYOFF_SIM.label }), el('dd', { className: 'num', text: pct(t.playoffOdds) })]),
           el('div', {}, [el('dt', { text: 'Schedule left' }), el('dd', { className: 'num', text: `${ordinal(t.scheduleLeftRank)} hardest · ${t.gamesLeft} games` })]),
           el('div', {}, [el('dt', { text: 'Strength' }), el('dd', { className: 'num', text: `${signed(t.strength, 1)} pts/game` })]),
         ]),
       ]),
-      scheduleSection(schedules.get(t.team)),
       el('section', { className: 'units' }, [metricChips(), ...UNIT_KEYS.map((k) => unitBar(t, k))]),
       el('section', { className: 'units' }, [
         el('h3', { text: 'Offensive line' }),
         el('p', { className: 'fine', text: 'Team level, not opponent-adjusted. Also reflects the QB, backs and scheme.' }),
         ...LINE_KEYS.map((k) => lineBar(t, k)),
       ]),
-      shop,
+      scheduleSection(schedules.get(t.team)),
       depthSection(depth.get(t.team)),
+      el('section', { className: 'shop' }, [
+        el('h3', { text: 'Trade view' }),
+        el('p', { className: 'st-tags' }, [verdictPill(t.verdict), el('span', { className: 'reason', text: ` ${t.reason}` })]),
+      ]),
+      shop,
     ]),
   ]);
 }
@@ -771,70 +701,163 @@ function playerSearch(): HTMLElement {
 
 // ------------------------------------------------------------------ player rankings
 
-function lineAvg(t: TeamResult): number {
-  const gs = LINE_KEYS.map((k) => t.line[k]?.grade).filter((g): g is number => g !== undefined);
-  return gs.length ? gs.reduce((a, b) => a + b, 0) / gs.length : 0;
+/** Position chips (no line: linemen are graded by team, on the Teams side). */
+function positionChips(): HTMLElement {
+  return el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Position' } }, POSITION_GROUPS.map((g) =>
+    chip(g, state.group === g, () => { state.group = g; state.tSort = ''; draw(); }, `pos-${g}`)));
 }
 
-function playersView(): HTMLElement {
-  const groups = [...POSITION_GROUPS, 'OL' as const].map((g) => el('button', {
-    className: `chip${state.group === g ? ' on' : ''}`,
-    text: g,
-    attrs: { 'aria-pressed': String(state.group === g) },
-    onClick: () => { state.group = g; state.tSort = ''; draw(); },
-  }));
-  const modes = data.rankingModes.length > 1
-    ? el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Ranking' } }, data.rankingModes.map((m) => el('button', {
-      className: `chip${state.mode === m ? ' on' : ''}`, text: m[0]!.toUpperCase() + m.slice(1), onClick: () => { state.mode = m; draw(); },
-    })))
-    : null;
-  if (state.group === 'OL') return el('section', { className: 'rankings' }, [
-    profiles.size ? playerSearch() : null,
-    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Position' } }, groups),
-    el('h2', { className: 'pos-title', text: 'Offensive lines' }),
-    el('p', { className: 'fine', text: `Graded by team: ${LINE.passPro.label.toLowerCase()} from ${LINE.passPro.stat}, ${LINE.runBlock.label.toLowerCase()} from ${LINE.runBlock.stat}. Sorted by the average of the two grades. Tap a team.` }),
-    el('ol', { className: 'players' }, [...data.teams]
-      .sort((a, b) => lineAvg(b) - lineAvg(a) || a.team.localeCompare(b.team))
-      .map((t, i) => el('li', { className: 'player' }, [
-        el('button', { className: 'player-head', onClick: () => openTeam(t.team) }, [
-          el('span', { className: 'p-rank num', text: String(i + 1) }),
-          el('span', { className: 'p-main' }, [
-            el('span', { className: 'p-name', text: `${t.team} ${t.name}` }),
-            el('span', { className: 'p-meta', text: LINE_KEYS.map((k) => {
-              const r = t.line[k];
-              return `${LINE[k].label} ${r ? `${ordinal(r.rank)} (${r.value.toFixed(LINE[k].decimals)}${LINE[k].suffix ?? ''})` : '-'}`;
-            }).join(' · ') }),
-          ]),
-          el('span', { className: `p-score num ${band(lineAvg(t))}`, text: String(Math.round(lineAvg(t))) }),
-        ]),
-      ]))),
+function teamPick(): HTMLElement {
+  const teamCodes = [...teams.keys()].sort();
+  return el('div', { className: 'picks' }, [
+    selectBox('Team', state.prodTeam, [['all', 'All teams'], ...teamCodes.map((t): [string, string] => [t, `${t} ${teams.get(t)?.name ?? ''}`.trim()])], (v) => { state.prodTeam = v; draw(); }),
+    state.prodTeam !== 'all' ? el('button', { className: 'more', text: `${state.prodTeam} team page`, attrs: { 'data-team-open': state.prodTeam }, onClick: () => openTeam(state.prodTeam) }) : null,
+  ]);
+}
+
+/** Stats: players or teams, basic or advanced (or fantasy, for players), in one sortable table. */
+function statsView(): HTMLElement {
+  const side = el('div', { className: 'chips seg', attrs: { role: 'group', 'aria-label': 'Players or teams' } }, [
+    chip('Players', state.statsSide === 'players', () => { state.statsSide = 'players'; draw(); }, 'side-players'),
+    chip('Teams', state.statsSide === 'teams', () => { state.statsSide = 'teams'; draw(); }, 'side-teams'),
+  ]);
+  if (state.statsSide === 'teams') return el('section', { className: 'rankings' }, [
+    side,
+    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Team columns' } }, Object.entries(TEAM_TABLE.sets).map(([k, x]) =>
+      chip(x.label, state.teamSet === k, () => { state.teamSet = k; state.teamSort = ''; draw(); }, `tcols-${k}`))),
+    state.teamSet === 'advanced' ? metricChips() : null,
+    teamTable(),
+    el('p', { className: 'fine', text: state.teamSet === 'advanced'
+      ? `Unit grades 0-100 (50 = average) from opponent-adjusted ${state.metric === 'series' ? 'series success' : 'EPA per play'}, garbage time removed. Line grades are team level: ${LINE.passPro.label.toLowerCase()} from ${LINE.passPro.stat}, ${LINE.runBlock.label.toLowerCase()} from ${LINE.runBlock.stat}. ${PLAYOFF_SIM.label}. Tap a column to sort, a team for its page.`
+      : `Per game: ${TEAM_SCHEDULE.stats.map((c) => `${c.label} = ${c.title.toLowerCase()}`).join(' · ')}. ${PLAYOFF_SIM.label}. Tap a column to sort, a team for its page.` }),
   ]);
   const group = state.group;
   const atPosition = data.players.filter((p) => p.group === group);
-  const teamCodes = [...teams.keys()].sort();
   const pos = POSITIONS[group];
   const weights = Object.entries(pos.weights).map(([k, w]) => `${STATS[k as keyof typeof STATS].label} ${Math.round(100 * (w ?? 0))}%`).join(' · ');
   const minWord = { dropbacks: 'dropbacks', carries: 'carries', targets: 'targets', defenseSnaps: 'defense snaps' }[pos.minimum.per];
   const shown = atPosition.filter((p) => state.prodTeam === 'all' || p.team === state.prodTeam).length;
-  const set = PLAYER_TABLE.sets[state.colSet] ?? PLAYER_TABLE.sets[PLAYER_TABLE.defaultSet];
+  if (!PLAYER_TABLE.stats.includes(state.colSet)) state.colSet = PLAYER_TABLE.stats[0] ?? 'basic';
+  const modes = data.rankingModes.length > 1
+    ? el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Ranking' } }, data.rankingModes.map((m) => chip(m[0]!.toUpperCase() + m.slice(1), state.mode === m, () => { state.mode = m; draw(); })))
+    : null;
   return el('section', { className: 'rankings' }, [
+    side,
     profiles.size ? playerSearch() : null,
-    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Position' } }, groups),
-    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Columns' } }, Object.entries(PLAYER_TABLE.sets).map(([k, x]) =>
-      chip(x.label, state.colSet === k, () => { state.colSet = k; state.tSort = ''; draw(); }, `cols-${k}`))),
-    modes,
-    el('div', { className: 'picks' }, [
-      selectBox('Team', state.prodTeam, [['all', 'All teams'], ...teamCodes.map((t): [string, string] => [t, `${t} ${teams.get(t)?.name ?? ''}`.trim()])], (v) => { state.prodTeam = v; draw(); }),
-      state.prodTeam !== 'all' ? el('button', { className: 'more', text: `${state.prodTeam} team page`, attrs: { 'data-team-open': state.prodTeam }, onClick: () => openTeam(state.prodTeam) }) : null,
+    positionChips(),
+    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Columns' } }, PLAYER_TABLE.stats.map((k) =>
+      chip(PLAYER_TABLE.sets[k]?.label ?? k, state.colSet === k, () => { state.colSet = k; state.tSort = ''; draw(); }, `cols-${k}`))),
+    state.colSet === 'advanced' ? modes : null,
+    teamPick(),
+    el('h2', { className: 'pos-title', text: `${state.prodTeam === 'all' ? '' : `${state.prodTeam} `}${pos.label}s` }),
+    shown ? playerTable(group, atPosition, state.colSet) : el('p', { className: 'fine', text: `No qualified ${pos.label.toLowerCase()}s on ${state.prodTeam} yet.` }),
+    el('p', { className: 'fine', text: `${state.colSet === 'basic' ? `Season totals from ${src.gameLogs}. ` : ''}Score = production, 0-100 percentile at the position (${weights}). Listed: players over ${pos.minimum.perTeamGame} ${minWord} per team game; ${atPosition.length} qualified${state.prodTeam === 'all' ? '' : `, ${shown} on ${state.prodTeam}: scores and ranks are still league-wide`}. Offensive linemen are graded by team: Teams, Advanced. Tap a column to sort, a name for his page, a team for its page.` }),
+  ]);
+}
+
+// ------------------------------------------------------------------ teams table
+
+function teamTable(): HTMLElement {
+  const set = TEAM_TABLE.sets[state.teamSet] ?? Object.values(TEAM_TABLE.sets)[0]!;
+  type Col = { key: string; label: string; title: string; decimals: number; lowerIsBetter: boolean; get: (t: TeamResult) => number | null; band?: boolean; pct?: boolean };
+  const sched = (t: TeamResult) => schedules.get(t.team);
+  const cols: Col[] = set.columns.flatMap((c: TeamColumnKey): Col[] => {
+    if (c === 'game') return TEAM_SCHEDULE.stats.map((x, i) => ({ key: `game:${i}`, label: x.label, title: `${x.title} per game`, decimals: x.decimals + TEAM_SCHEDULE.avgExtraDecimals, lowerIsBetter: TEAM_TABLE.lowerIsBetterGame.includes(x.title), get: (t) => sched(t)?.season.v[i] ?? null }));
+    if (c === 'units') return UNIT_KEYS.map((k) => ({ key: `unit:${k}`, label: UNITS[k].short, title: `${UNITS[k].long} grade`, decimals: 0, lowerIsBetter: false, get: (t) => unitOf(t, k).grade, band: true }));
+    if (c === 'line') return LINE_KEYS.map((k) => ({ key: `line:${k}`, label: LINE[k].label, title: `${LINE[k].label} grade (${LINE[k].stat})`, decimals: 0, lowerIsBetter: false, get: (t) => t.line[k]?.grade ?? null, band: true }));
+    const d = TEAM_TABLE.columns[c];
+    const get: Record<typeof c, (t: TeamResult) => number | null> = {
+      record: (t) => t.wins + t.ties / 2,
+      odds: (t) => t.playoffOdds,
+      pointDiff: (t) => t.pointDiff / Math.max(1, t.wins + t.losses + t.ties),
+      epaO: (t) => sched(t)?.season.offEpa ?? null,
+      epaD: (t) => sched(t)?.season.defEpa ?? null,
+      strength: (t) => t.strength,
+      schedLeft: (t) => t.scheduleLeftRank,
+    };
+    return [{ key: c, ...d, lowerIsBetter: !!d.lowerIsBetter, get: get[c], pct: c === 'odds' }];
+  });
+  const applied = !!state.teamSort && cols.some((c) => c.key === state.teamSort);
+  const sortKey = applied ? state.teamSort : set.sort === 'units' || set.sort === 'line' || set.sort === 'game' ? cols[0]?.key ?? 'odds' : set.sort;
+  const sortCol = cols.find((c) => c.key === sortKey);
+  const desc = applied ? state.teamDesc : !(sortCol?.lowerIsBetter ?? false);
+  const rows = [...data.teams].sort((a, b) => {
+    const x = sortCol?.get(a) ?? null;
+    const y = sortCol?.get(b) ?? null;
+    if (x === null || y === null) return x === y ? a.team.localeCompare(b.team) : x === null ? 1 : -1;
+    return (desc ? y - x : x - y) || a.team.localeCompare(b.team);
+  });
+  const head = (c: Col): HTMLElement => {
+    const on = c.key === sortKey;
+    return el('th', { attrs: { scope: 'col', title: c.title, 'aria-sort': on ? (desc ? 'descending' : 'ascending') : 'none' } }, [
+      el('button', { className: 'th-btn', text: `${c.label}${on ? (desc ? ' ↓' : ' ↑') : ''}`, attrs: { 'data-sort': c.key }, onClick: () => {
+        if (on) state.teamDesc = !desc; else state.teamDesc = !c.lowerIsBetter;
+        state.teamSort = c.key; draw(); focusOn(`[data-sort="${c.key}"]`);
+      } }),
+    ]);
+  };
+  const cell = (t: TeamResult, c: Col): HTMLElement => {
+    const x = c.get(t);
+    if (x === null) return el('td', { className: 'num', text: '-' });
+    if (c.band) return el('td', { className: 'num' }, [el('span', { className: `num grade ${band(x)}`, text: x.toFixed(0) })]);
+    if (c.pct) return el('td', { className: 'num', text: pct(x) });
+    if (c.key === 'record') return el('td', { className: 'num', text: t.record });
+    return el('td', { className: 'num', text: c.key === 'pointDiff' || c.key === 'epaO' || c.key === 'epaD' || c.key === 'strength' ? signed(x, c.decimals) : x.toFixed(c.decimals) });
+  };
+  return el('div', { className: 'table-wrap' }, [
+    el('table', { className: 'log ptable' }, [
+      el('thead', {}, [el('tr', {}, [el('th', { className: 'left', attrs: { scope: 'col' }, text: 'Team' }), ...cols.map(head)])]),
+      el('tbody', {}, rows.map((t, i) => el('tr', { attrs: { 'data-team': t.team } }, [
+        el('th', { className: 'left', attrs: { scope: 'row' } }, [el('div', { className: 'pt-name' }, [
+          el('span', { className: 'pt-rank num', text: String(i + 1) }),
+          el('span', { className: 'pt-who' }, [teamLink(t.team, `tt-${t.team}`, `${t.team} ${t.name}`)]),
+        ])]),
+        ...cols.map((c) => cell(t, c)),
+      ]))),
     ]),
-    el('h2', { className: 'pos-title', text: `${state.prodTeam === 'all' ? '' : `${state.prodTeam} `}${pos.label}s · ${set?.label ?? ''}` }),
-    shown ? playerTable(group, atPosition) : el('p', { className: 'fine', text: `No qualified ${pos.label.toLowerCase()}s on ${state.prodTeam} yet.` }),
-    el('p', { className: 'fine', text: `Score = production, 0-100 percentile at the position (${weights}). Minimum ${pos.minimum.perTeamGame} ${minWord} per team game; ${atPosition.length} qualified${state.prodTeam === 'all' ? '' : `, ${shown} on ${state.prodTeam}: scores and ranks are still league-wide`}. Tap a column to sort, a name for his page, a team for its page. Tags: this week's practice and game status.` }),
+  ]);
+}
+
+// ------------------------------------------------------------------ trade board
+
+/** Front office, Trades: the model's buy / sell call per team, with what buyers need and what sellers have. */
+function tradeBoard(): HTMLElement {
+  const order: Verdict[] = ['buy', 'sell', 'stand pat'];
+  const list = [...data.teams]
+    .filter((t) => state.tradeFilter === 'all' || t.verdict === state.tradeFilter)
+    .sort((a, b) => order.indexOf(a.verdict) - order.indexOf(b.verdict) || b.playoffOdds - a.playoffOdds || a.team.localeCompare(b.team));
+  const names = (ids: string[], key: string): HTMLElement[] => ids.slice(0, TRADE_BOARD.names).flatMap((id, i) => {
+    const p = players.get(id);
+    return p ? [el('span', { text: i ? ', ' : '' }), playerLink(id, `${p.name} (${p.team} ${p.group})`, `${key}-${i}`)] : [];
+  });
+  return el('div', { className: 'rankings' }, [
+    el('h2', { className: 'pos-title', text: 'Trade board' }),
+    el('div', { className: 'picks' }, [
+      selectBox('Calls', state.tradeFilter, [['all', 'All teams'], ...order.map((v): [string, string] => [v, `${VERDICT.labels[v]} (${data.teams.filter((t) => t.verdict === v).length})`])], (v) => { state.tradeFilter = v as Verdict | 'all'; draw(); }),
+    ]),
+    el('ul', { className: 'players' }, list.map((t) => el('li', { className: 'player' }, [
+      el('div', { className: 'player-head' }, [
+        el('span', { className: 'p-main' }, [
+          el('span', { className: 'p-name' }, [teamLink(t.team, `tb-${t.team}`, `${t.team} ${t.name}`), el('span', { className: 'tb-pill' }, [verdictPill(t.verdict)])]),
+          el('span', { className: 'p-meta', text: `${t.record} · playoff odds ${pct(t.playoffOdds)} · ${t.reason}` }),
+          t.verdict === 'buy' && t.need ? el('span', { className: 'p-meta' }, [el('span', { text: `Shop for ${t.need.label.toLowerCase()}: ` }), ...(t.need.line ? t.lineTargets.slice(0, TRADE_BOARD.names).flatMap((x, i) => [el('span', { text: i ? ', ' : '' }), el('span', { text: `${x.name} (${x.team})` })]) : names(t.buyTargets, `tbb-${t.team}`))]) : null,
+          t.verdict === 'sell' && t.chips.length ? el('span', { className: 'p-meta' }, [el('span', { text: 'Trade chips: ' }), ...names(t.chips, `tbs-${t.team}`)]) : null,
+        ]),
+      ]),
+    ]))),
+    el('p', { className: 'fine', text: `The model's call per team: ${PLAYOFF_SIM.label.toLowerCase()} of ${pct(VERDICT.contenderOdds)} or more buys for its weakest unit when that unit grades under ${VERDICT.holeGrade}; ${pct(VERDICT.sellerOdds)} or less sells; in between, the schedule left decides. Buyers shop the best producers at their need on selling teams. Most useful before the trade deadline. Tap a team for its page, a player for his.` }),
   ]);
 }
 
 // ------------------------------------------------------------------ players table
 
+/** A position's basic columns: the game log's unkeyed columns, PLAYER_BASIC.lead first. */
+function basicColumns(group: PositionGroup): { x: (typeof GAME_LOG.columns.QB)[number]; i: number }[] {
+  const all = GAME_LOG.columns[LOG_KIND_BY_GROUP[group]].map((x, i) => ({ x, i })).filter(({ x }) => !x.key);
+  const lead = PLAYER_BASIC.lead[group] ?? [];
+  const rank = (t: string): number => (lead.includes(t) ? lead.indexOf(t) : lead.length);
+  return [...all].sort((a, b) => rank(a.x.title) - rank(b.x.title) || a.i - b.i);
+}
 const pprCol = (kind: PlayerProfile['kind']): number => GAME_LOG.columns[kind].findIndex((c) => c.key === 'ppr');
 const valueById = new Map(data.value.players.map((v) => [v.id, v]));
 
@@ -862,6 +885,7 @@ function tableRow(p: PlayerResult): TableRow {
     ['lastYear', p.contract?.lastYear ?? null],
   ]);
   for (const st of p.stats) cells.set(`stat:${st.key}`, st.value);
+  if (prof && log.length) GAME_LOG.columns[prof.kind].forEach((_, i) => cells.set(`log:${i}`, log.reduce((sum, r) => sum + (r.v[i] ?? 0), 0)));
   return { p, cells };
 }
 
@@ -896,13 +920,16 @@ function teamLink(team: string, key: string, text = team): HTMLElement {
     : el('span', { text });
 }
 
-function playerTable(group: PositionGroup, atPosition: PlayerResult[]): HTMLElement {
-  const set = PLAYER_TABLE.sets[state.colSet] ?? PLAYER_TABLE.sets[PLAYER_TABLE.defaultSet]!;
+function playerTable(group: PositionGroup, atPosition: PlayerResult[], setKey: string): HTMLElement {
+  const set = PLAYER_TABLE.sets[setKey] ?? PLAYER_TABLE.sets[PLAYER_TABLE.stats[0] ?? 'basic']!;
   const statKeys = Object.keys(POSITIONS[group].weights) as StatKey[];
+  const kind = LOG_KIND_BY_GROUP[group];
   type Col = { key: string; label: string; title: string; decimals: number; lowerIsBetter: boolean; suffix: string };
   const cols: Col[] = set.columns.flatMap((c: PlayerColumnKey): Col[] => c === 'stats'
     ? statKeys.map((k) => ({ key: `stat:${k}`, label: STATS[k].label, title: STATS[k].label, decimals: STATS[k].decimals, lowerIsBetter: !!STATS[k].lowerIsBetter, suffix: STATS[k].suffix ?? '' }))
-    : [{ key: c, ...PLAYER_TABLE.columns[c], lowerIsBetter: !!PLAYER_TABLE.columns[c].lowerIsBetter, suffix: '' }]);
+    : c === 'log'
+      ? basicColumns(group).map(({ x, i }) => ({ key: `log:${i}`, label: x.label, title: x.title, decimals: x.decimals, lowerIsBetter: PLAYER_BASIC.lowerIsBetter.includes(x.title), suffix: '' }))
+      : [{ key: c, ...PLAYER_TABLE.columns[c], lowerIsBetter: !!PLAYER_TABLE.columns[c].lowerIsBetter, suffix: '' }]);
   // PPR rank is league-wide at the position, whatever the team filter
   const all = atPosition.map(tableRow);
   [...all].filter((r) => r.cells.get('pprPerGame') != null)
@@ -910,7 +937,9 @@ function playerTable(group: PositionGroup, atPosition: PlayerResult[]): HTMLElem
     .forEach((r, i) => r.cells.set('pprRank', i + 1));
   const rows = all.filter((r) => state.prodTeam === 'all' || r.p.team === state.prodTeam);
   const applied = !!state.tSort && cols.some((c) => c.key === state.tSort);
-  const sortKey = applied ? state.tSort : set.sort === 'stats' ? cols[0]?.key ?? 'score' : set.sort;
+  const firstOf = (prefix: string): string | undefined => cols.find((c) => c.key.startsWith(prefix))?.key;
+  const logSort = GAME_LOG.columns[kind].findIndex((c) => c.title === PLAYER_BASIC.sort[group]);
+  const sortKey = applied ? state.tSort : set.sort === 'stats' ? firstOf('stat:') ?? 'score' : set.sort === 'log' ? (logSort >= 0 ? `log:${logSort}` : firstOf('log:') ?? 'games') : set.sort;
   const sortCol = cols.find((c) => c.key === sortKey);
   const desc = applied ? state.tDesc : !(sortCol?.lowerIsBetter ?? false);
   rows.sort((a, b) => {
@@ -958,29 +987,26 @@ function playerTable(group: PositionGroup, atPosition: PlayerResult[]): HTMLElem
 const chip = (text: string, on: boolean, onClick: () => void, key?: string): HTMLElement =>
   el('button', { className: `chip${on ? ' on' : ''}`, text, attrs: { 'aria-pressed': String(on), ...(key ? { 'data-sub': key } : {}) }, onClick });
 // without cap hits (sample data, or contracts missing) the value views are empty: open on the board instead
-if (!data.thisWeek && !data.value.players.length) state.view = 'teams';
+if (!data.thisWeek) state.view = 'stats';
 const dollars = (m: number): string => `${m >= 0 ? '+' : '-'}$${Math.abs(m).toFixed(1)}M`;
 const valueMeta = (p: PlayerValue, team: boolean): string =>
   `${team ? `${p.team} · ` : ''}${p.group} · ${ordinal(Math.min(99, Math.round(p.production)))} percentile · worth ${money(p.worthMillions)}, cap hit ${money(p.capMillions)}`;
 
 function productionView(): HTMLElement {
   const value = data.value;
-  const pool = value.players.filter((p) => state.valuePos === 'All' || p.group === state.valuePos);
-  const list = (state.valueOrder === 'best' ? pool : [...pool].reverse()).slice(0, VALUE.listSize);
   const roster = value.rosters.find((l) => l.budgetMillions === state.rosterBudget);
   const R = VALUE.roster;
   const spots = Object.entries(R.lineup.slots).map(([p, n]) => `${n} ${p}`).join(', ');
+  const group = state.group;
+  const atPosition = data.players.filter((p) => p.group === group);
+  const shown = atPosition.filter((p) => state.prodTeam === 'all' || p.team === state.prodTeam).length;
   return el('div', { className: 'rankings' }, [
-    el('h2', { className: 'pos-title', text: 'Production per cap dollar' }),
-    el('p', { className: 'fine', text: 'Every ranked player with a known cap hit, by what his production is worth minus what he costs. Production is the 0-100 score from the Players screen. It is worth the cap hit found at the same percentile of pay at his position: the 90th-percentile producer is worth what the 90th-percentile-paid player costs. Tap a player.' }),
-    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Position' } }, ['All', ...POSITION_GROUPS].map((g) => chip(g, state.valuePos === g, () => { state.valuePos = g; draw(); }))),
-    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Order' } }, [
-      chip('Best value', state.valueOrder === 'best', () => { state.valueOrder = 'best'; draw(); }),
-      chip('Worst value', state.valueOrder === 'worst', () => { state.valueOrder = 'worst'; draw(); }),
-    ]),
-    list.length
-      ? el('ol', { className: 'players' }, list.map((p, i) => valueRow(p.id, `v-${p.id}`, p.name, valueMeta(p, true), dollars(p.surplus), String(i + 1))))
-      : el('p', { className: 'fine', text: 'No players yet: this needs contracts with this season\'s cap hits.' }),
+    positionChips(),
+    teamPick(),
+    el('h2', { className: 'pos-title', text: `${state.prodTeam === 'all' ? '' : `${state.prodTeam} `}${POSITIONS[group].label}s: production per cap dollar` }),
+    !value.players.length ? el('p', { className: 'fine', text: 'No cap hits yet: this needs contracts with this season\'s cap hits.' })
+      : shown ? playerTable(group, atPosition, PLAYER_TABLE.office) : el('p', { className: 'fine', text: `No qualified ${POSITIONS[group].label.toLowerCase()}s on ${state.prodTeam} yet.` }),
+    el('p', { className: 'fine', text: 'Worth = what his production is worth: the cap hit at the same percentile of pay at his position (the 90th-percentile producer is worth what the 90th-percentile-paid player costs). Surplus = worth minus his cap hit. Tap a column to sort, a name for his page.' }),
     el('h2', { className: 'pos-title', text: 'Best roster under a budget' }),
     el('p', { className: 'fine', text: `The ${Object.values(R.lineup.slots).reduce((a, b) => a + b, 0)} starters (${spots}) with the highest total production score whose cap hits fit the budget. The budgets are this page's game, not ${src.ruleOwner} rule; linemen and specialists aren't ranked, so they have no spot.` }),
     el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Budget' } }, R.budgetsMillions.map((b) => chip(`$${b}M`, state.rosterBudget === b, () => { state.rosterBudget = b; draw(); }))),
@@ -1083,24 +1109,21 @@ function officesView(): HTMLElement {
   ]);
 }
 
-function moneyView(): HTMLElement {
+function officeView(): HTMLElement {
   return el('section', { className: 'rankings' }, [
-    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Money view' } }, [
-      chip('Production per $', state.moneyView === 'production', () => { state.moneyView = 'production'; draw(); }, 'production'),
-      chip('Cap value by team', state.moneyView === 'cap', () => { state.moneyView = 'cap'; draw(); }, 'cap'),
-      chip('Fantasy per $', state.moneyView === 'fantasy', () => { state.moneyView = 'fantasy'; draw(); }, 'fantasy'),
+    el('div', { className: 'chips seg', attrs: { role: 'group', 'aria-label': 'Front office view' } }, [
+      chip('Cap value', state.officeView === 'cap', () => { state.officeView = 'cap'; draw(); }, 'cap'),
+      chip('Contracts', state.officeView === 'contracts', () => { state.officeView = 'contracts'; draw(); }, 'contracts'),
+      chip('Trades', state.officeView === 'trades', () => { state.officeView = 'trades'; draw(); }, 'trades'),
+      chip('Moves', state.officeView === 'moves', () => { state.officeView = 'moves'; draw(); }, 'moves'),
     ]),
-    state.moneyView === 'production' ? productionView() : state.moneyView === 'cap' ? officesView() : fantasyView(),
-  ]);
-}
-
-function teamsView(): HTMLElement {
-  return el('section', { className: 'rankings' }, [
-    el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Teams view' } }, [
-      chip('Grades and odds', state.teamsView === 'grades', () => { state.teamsView = 'grades'; draw(); }, 'board'),
-      chip('Moves', state.teamsView === 'moves', () => { state.teamsView = 'moves'; draw(); }, 'moves'),
-    ]),
-    state.teamsView === 'grades' ? leagueView() : movesView(),
+    state.officeView === 'contracts' ? el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Contract value' } }, [
+      chip('Production per $', state.contractsKind === 'production', () => { state.contractsKind = 'production'; draw(); }, 'k-production'),
+      chip('Fantasy per $', state.contractsKind === 'fantasy', () => { state.contractsKind = 'fantasy'; draw(); }, 'k-fantasy'),
+    ]) : null,
+    state.officeView === 'cap' ? officesView()
+      : state.officeView === 'contracts' ? (state.contractsKind === 'production' ? productionView() : fantasyView())
+        : state.officeView === 'trades' ? tradeBoard() : movesView(),
   ]);
 }
 
@@ -1624,7 +1647,7 @@ function draw(): void {
       el('nav', { className: 'tabs' }, tabs),
     ]),
     data.sample ? el('p', { className: 'banner', text: 'Sample data (weeks 1-2 of 2026): the nightly refresh has not run yet.' }) : null,
-    el('main', {}, [state.view === 'week' ? weekView() : state.view === 'players' ? playersView() : state.view === 'teams' ? teamsView() : moneyView(), footer()]),
+    el('main', {}, [state.view === 'week' ? weekView() : state.view === 'stats' ? statsView() : officeView(), footer()]),
     team ? teamSheet(team) : null,
     profile && !state.comparing ? playerSheet(profile) : null,
     state.comparing ? compareSheet() : null,
@@ -1649,13 +1672,15 @@ const fromRoute = /^team-([\w-]{1,24})$/.exec(route)?.[1];
 const routeTeam = fromRoute ? data.teams.find((t) => t.team.toLowerCase() === fromRoute.toLowerCase())?.team : undefined;
 if (routeTeam) {
   state.team = routeTeam;
-  state.view = 'teams';
-  state.teamsView = 'grades';
+  state.view = 'stats';
+  state.statsSide = 'teams';
 }
 const playerRoute = /^player-([\w-]{1,24})$/.exec(route)?.[1];
 if (playerRoute && profiles.has(playerRoute)) {
   state.player = playerRoute;
-  state.view = 'players';
+  state.view = 'stats';
+  const g = players.get(playerRoute)?.group;
+  if (g) state.group = g;
 }
 const compareIds = /^compare-([\w,-]{1,200})$/.exec(route)?.[1]?.split(',').filter((id) => comparable(data, id)).slice(0, COMPARE.max);
 if (compareIds?.length) {
