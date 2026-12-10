@@ -1,6 +1,6 @@
 /** The whole model: inputs (the contract's tables, from any source) -> what the views show. Pure: no clock, no I/O,
  * no randomness beyond the seeded playoff sim. */
-import { BUY, PERSONNEL_SOURCE, RATINGS_SOURCE, TRADE_COST, type PersonnelSourceConfig, UNIT_KEYS, UNITS, type RankingMode, type RatingsSourceConfig, type UnitKey } from './config.ts';
+import { BUY, MATCHUP, PERSONNEL_SOURCE, RATINGS_SOURCE, TRADE_COST, type PersonnelSourceConfig, UNIT_KEYS, UNITS, type RankingMode, type RatingsSourceConfig, type UnitKey } from './config.ts';
 import { ranks } from './stats.ts';
 import { buyTargets, tradeChips } from './buy.ts';
 import { playerContract } from './contracts.ts';
@@ -22,6 +22,7 @@ import { depthCharts } from './depth.ts';
 import { buildPersonnel } from './personnel.ts';
 import { playerStatuses, practiceReport } from './practice.ts';
 import { buildMatchups, matchupPlayers } from './matchups.ts';
+import { projectSacks, sackContext } from './sacks.ts';
 import { teamSchedules } from './schedule.ts';
 import type { ModelInputs, ModelOutput, SourceStatus, TeamResult } from './types.ts';
 
@@ -135,7 +136,8 @@ export function buildModel(inp: ModelInputs, opts: BuildOptions): ModelOutput {
     practice: practiceReport(inp.injuries ?? [], week),
   };
   const matchups = buildMatchups(inp.games, week, { ...parts, teams: results });
-  const thisWeek = { week, ...parts, matchups, matchupPlayers: matchupPlayers(matchups, players, results, parts.practice) };
+  const sackCtx = sackContext(inp, parts.practice);
+  const thisWeek = { week, ...parts, matchups, matchupPlayers: matchupPlayers(matchups, players, results, parts.practice, MATCHUP, (p, opp) => projectSacks(p, opp, sackCtx)) };
   const modes: RankingMode[] = ratingsCfg.enabled && inp.ratings ? ['production', 'ratings', 'composite'] : ['production'];
   return {
     schemaVersion: 1,

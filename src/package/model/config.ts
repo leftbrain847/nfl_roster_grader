@@ -698,6 +698,7 @@ export interface ThisWeekConfig {
 
 export const THIS_WEEK: ThisWeekConfig = { label: 'This week' };
 
+
 export type FantasyPos = 'QB' | 'RB' | 'WR' | 'TE';
 
 /**
@@ -918,6 +919,46 @@ export interface MatchupConfig {
   playerEdgeWords: [number, string][];
   playerFallbackWord: string;
 }
+
+/**
+ * Projected sacks for a pass rusher this week (sacks.ts). Sacks are rare and noisy, so the projection is built from
+ * the steadier parts and multiplied through:
+ *   his pressures per game (his pressures over the games the defense file covers for his team, a game counting as
+ *   covered when it has at least `minDefRows` defender rows, so a half-filled game doesn't read as a quiet one)
+ *   x line factor (the opponent's pressures allowed per dropback / the league's)
+ *   x league sacks per defender pressure (calibrates the result to real sack totals)
+ *   x QB factor (the opponent QB's pressure-to-sack / the league's; quarterbacks who escape pressure lower it).
+ * The QB's rate is shrunk toward the league's as if he had `qbPriorPressures` extra league-average pressures.
+ * The opponent's sack rate allowed is shown beside it as a check, and opposing line starters listed with a
+ * `olOutStatuses` designation (or with an `olMissingStatuses` roster status) are flagged; they don't change the number.
+ */
+export interface SackProjectionConfig {
+  groups: PositionGroup[];
+  qbPriorPressures: number;
+  olOutStatuses: string[];
+  /** Roster statuses that count as available (a QB must have one to be the expected starter). */
+  activeStatuses: string[];
+  /** Roster statuses that flag a line starter as missing (reserve lists, inactive); a practice-squad move is not. */
+  olMissingStatuses: string[];
+  /** Roster depth codes that name a quarterback. */
+  qbDepth: string[];
+  minDefRows: number;
+  decimals: number;
+  /** Rates (%) are shown to this many decimals. */
+  rateDecimals: number;
+}
+
+export const SACK_PROJECTION: SackProjectionConfig = {
+  groups: ['EDGE', 'IDL'],
+  qbPriorPressures: 40,
+  olOutStatuses: ['Out', 'Doubtful'],
+  activeStatuses: ['ACT'],
+  olMissingStatuses: ['RES', 'INA'],
+  qbDepth: ['QB'],
+  minDefRows: 8,
+  decimals: 2,
+  rateDecimals: 1,
+};
 
 export const MATCHUP: MatchupConfig = {
   edgeWords: [[20, 'Big edge offense'], [8, 'Edge offense'], [-8, 'Even'], [-20, 'Edge defense']],
