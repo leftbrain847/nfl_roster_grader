@@ -923,7 +923,8 @@ export interface MatchupConfig {
 /**
  * Projected sacks for a pass rusher this week (sacks.ts). Sacks are rare and noisy, so the projection is built from
  * the steadier parts and multiplied through:
- *   his pressures per game (PFR pressures per defensive snap x his defensive snaps per game)
+ *   his pressures per game (his pressures over the games the defense file covers for his team, a game counting as
+ *   covered when it has at least `minDefRows` defender rows, so a half-filled game doesn't read as a quiet one)
  *   x line factor (the opponent's pressures allowed per dropback / the league's)
  *   x league sacks per defender pressure (calibrates the result to real sack totals)
  *   x QB factor (the opponent QB's pressure-to-sack / the league's; quarterbacks who escape pressure lower it).
@@ -941,7 +942,10 @@ export interface SackProjectionConfig {
   olMissingStatuses: string[];
   /** Roster depth codes that name a quarterback. */
   qbDepth: string[];
+  minDefRows: number;
   decimals: number;
+  /** Rates (%) are shown to this many decimals. */
+  rateDecimals: number;
 }
 
 export const SACK_PROJECTION: SackProjectionConfig = {
@@ -951,7 +955,9 @@ export const SACK_PROJECTION: SackProjectionConfig = {
   activeStatuses: ['ACT'],
   olMissingStatuses: ['RES', 'INA'],
   qbDepth: ['QB'],
+  minDefRows: 8,
   decimals: 2,
+  rateDecimals: 1,
 };
 
 export const MATCHUP: MatchupConfig = {

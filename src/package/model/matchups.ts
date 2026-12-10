@@ -67,6 +67,9 @@ export function buildMatchups(games: Game[], week: number, parts: Parts, cfg: Ma
 }
 
 
+/** Only pass rushers carry the field. */
+const withSacks = (x: SackProjection | null): { sacks?: SackProjection } => (x ? { sacks: x } : {});
+
 export function playerEdgeWord(edge: number, cfg: MatchupConfig = MATCHUP): string {
   for (const [min, word] of cfg.playerEdgeWords) if (edge >= min) return word;
   return cfg.playerFallbackWord;
@@ -99,7 +102,7 @@ export function matchupPlayers(
       vs: r ? { label: v.label, grade: r.grade, rank: r.rank } : null,
       edge, word: edge === null ? null : playerEdgeWord(edge, cfg),
       status: status.get(p.id) ?? null,
-      ...(sacks ? { sacks: sacks(p, g.opp) } : {}),
+      ...withSacks(sacks?.(p, g.opp) ?? null),
     });
   }
   return out.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
